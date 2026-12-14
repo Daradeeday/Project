@@ -10,7 +10,7 @@ Mobile-first ordering website for homemade butter cookies. Customer orders and t
 ## Google Sheets / Apps Script setup
 The existing live Apps Script is the Security Hardened version supplied by the owner. Its API key is read from Script Properties as `ORDER_API_KEY`; do not replace this live project with an older template.
 
-For a new test deployment, use `google-apps-script/ProductionCode.gs` as the integrated reference implementation. It contains the existing `create` and `track` contracts plus the owner order actions `adminListOrders` and `adminUpdateOrder`. Confirm the spreadsheet ID and Script Property in a test copy before deploying. The production spreadsheet ID embedded in this reference file is sensitive operational configuration; do not make the repository public.
+For a new test deployment, use `google-apps-script/ProductionCode.gs` as the integrated reference implementation. It contains the existing `create` and `track` contracts plus the owner order actions `adminListOrders` and `adminUpdateOrder`. Set Script Properties `SHEET_ID` and `ORDER_API_KEY` in the test Apps Script project before deploying; do not hardcode either secret in source. The production spreadsheet ID embedded in this reference file is sensitive operational configuration; do not make the repository public.
 
 To enable owner order management in a test deployment:
 1. Make a copy of the live spreadsheet and Apps Script project.
