@@ -7,20 +7,19 @@ Mobile-first ordering website for homemade butter cookies. Customer orders and t
 - `google-apps-script/Code.gs`: Google Sheets integration
 - `README.md`: setup instructions
 
-## Google Sheets setup (required before accepting real orders)
-1. Create a new Google Sheet. Copy the spreadsheet ID from its URL.
-2. Open Extensions → Apps Script and paste `google-apps-script/Code.gs`.
-3. Replace `SHEET_ID` with the spreadsheet ID.
-4. Generate a long random secret and set `API_KEY` to it in Apps Script.
-5. Run `getSheet` once in Apps Script and authorize access.
-6. Deploy → New deployment → Web app. Execute as **Me**; access **Anyone**. Copy the deployment URL.
-7. In Vercel → Project Settings → Environment Variables, add:
-   - `GOOGLE_APPS_SCRIPT_URL` = Apps Script Web App URL
-   - `ORDER_API_KEY` = same random secret
-8. (Optional) For Telegram order notifications, add these Vercel Environment Variables:
-   - `TELEGRAM_BOT_TOKEN` = token from BotFather (keep secret)
-   - `TELEGRAM_CHAT_ID` = the shop owner's Telegram chat ID
-9. Redeploy the Vercel project.
+## Google Sheets / Apps Script setup
+The existing live Apps Script is the Security Hardened version supplied by the owner. Its API key is read from Script Properties as `ORDER_API_KEY`; do not replace this live project with an older template.
+
+For a new test deployment, use `google-apps-script/ProductionCode.gs` as the integrated reference implementation. It contains the existing `create` and `track` contracts plus the owner order actions `adminListOrders` and `adminUpdateOrder`. Confirm the spreadsheet ID and Script Property in a test copy before deploying. The production spreadsheet ID embedded in this reference file is sensitive operational configuration; do not make the repository public.
+
+To enable owner order management in a test deployment:
+1. Make a copy of the live spreadsheet and Apps Script project.
+2. Verify `CONFIG.SHEET_ID` points to the test spreadsheet.
+3. Set Script Properties → `ORDER_API_KEY` to a new long random key.
+4. Deploy the test Apps Script as a Web App, executing as the owner.
+5. Configure the Vercel Preview Environment Variables `GOOGLE_APPS_SCRIPT_URL` and `ORDER_API_KEY` with the test deployment values.
+6. Configure `ADMIN_PASSWORD_HASH` and `ADMIN_SESSION_SECRET` for the preview environment.
+7. Test order creation, tracking, admin listing, shipping updates, and status updates before considering production.
 
 ## Telegram notification setup
 1. Create a bot with `@BotFather` and keep its token private.
@@ -31,9 +30,7 @@ Mobile-first ordering website for homemade butter cookies. Customer orders and t
 6. Never paste the bot token into GitHub, the website, or a public chat. If exposed, revoke it with BotFather and issue a new token.
 
 ## Owner order management
-The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
-- Column K (`shippingFee`): enter the delivery fee after checking the area.
-- Column L (`status`): update the status to one of:
+The integrated Apps Script actions read and update the existing `Orders` sheet. Keep the sheet private. The dashboard writes the shipping fee and fulfillment status through the authenticated Vercel API. The allowed statuses are:
   - ได้รับคำสั่งซื้อแล้ว
   - กำลังเตรียมสินค้า
   - พร้อมจัดส่ง
@@ -46,13 +43,12 @@ The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
 - The API validates order fields and calculates the 15 THB unit price server-side; customer-submitted prices are ignored.
 - The repository Apps Script file is a setup template, not the live hardened deployment. Do not paste it over the live Apps Script project.
 
-## Admin authentication foundation
-The owner login foundation is implemented on the feature branch only.
-Before testing it on a Vercel preview, configure these server-side Environment Variables:
+## Admin authentication and dashboard
+The owner login and order dashboard are implemented on the feature branch only. Before testing them on a Vercel preview, configure these server-side Environment Variables:
 - `ADMIN_PASSWORD_HASH`: scrypt hash in `scrypt$<32-128 hex salt>$<128 hex hash>` format. Never store a plaintext password.
 - `ADMIN_SESSION_SECRET`: random secret of at least 32 bytes.
 The login endpoint issues a Secure, HttpOnly, SameSite=Strict cookie. Do not expose these values in client-side code, Sheets, Telegram, or GitHub.
-The current login page is a foundation only; order management, payment review, and inventory screens are not complete. Do not use this branch for real customer or payment operations yet.
+The dashboard currently supports order listing, searching, shipping-fee updates, and fulfillment-status updates. Payment review and persistent inventory management are not yet integrated. Do not use this branch for real payment or stock operations yet.
 
 ## Notes
 - Product price: 15 THB per bag (4 cookies).
@@ -64,19 +60,4 @@ The current login page is a foundation only; order management, payment review, a
 
 
 ## Admin order management API extension (feature branch)
-The owner orders dashboard uses two additional Apps Script actions: `adminListOrders` and `adminUpdateOrder`. The extension is in `google-apps-script/AdminExtensions.gs`.
-
-To enable it safely in the existing live Apps Script project:
-1. Make a copy/version of the current deployed Apps Script project first.
-2. Add the contents of `AdminExtensions.gs` as a new script file.
-3. In the existing `doPost(e)`, after the existing API-key authorization check and before the unknown-action response, add:
-
-```javascript
-    if (payload.action === "adminListOrders") return handleAdminListOrders();
-    if (payload.action === "adminUpdateOrder") return handleAdminUpdateOrder(payload);
-```
-
-4. Save and deploy a new version only after testing against a test spreadsheet. The current live deployment is not changed by this repository commit.
-5. Owner API requests are authenticated by the Vercel signed session cookie; the Apps Script API key remains server-side in Vercel.
-
-The extension returns up to 500 recent orders and permits only shipping-fee and existing fulfillment-status updates. It does not expose admin actions to unauthenticated customers. Payment confirmation and inventory operations are intentionally separate modules and are not enabled by this extension.
+The owner orders dashboard uses two additional Apps Script actions: `adminListOrders` and `adminUpdateOrder`. The integrated Apps Script reference is `google-apps-script/ProductionCode.gs`. `AdminExtensions.gs` is retained as a standalone reference only. The current live deployment is not changed by repository commits. Owner API requests are authenticated by the Vercel signed session cookie; the Apps Script API key remains server-side in Vercel. The dashboard lists up to 500 recent orders and permits shipping-fee and fulfillment-status updates. Payment confirmation and persistent inventory operations are not enabled yet.
