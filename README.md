@@ -17,7 +17,18 @@ Mobile-first ordering website for homemade butter cookies. Customer orders and t
 7. In Vercel → Project Settings → Environment Variables, add:
    - `GOOGLE_APPS_SCRIPT_URL` = Apps Script Web App URL
    - `ORDER_API_KEY` = same random secret
-8. Redeploy the Vercel project.
+8. (Optional) For Telegram order notifications, add these Vercel Environment Variables:
+   - `TELEGRAM_BOT_TOKEN` = token from BotFather (keep secret)
+   - `TELEGRAM_CHAT_ID` = the shop owner's Telegram chat ID
+9. Redeploy the Vercel project.
+
+## Telegram notification setup
+1. Create a bot with `@BotFather` and keep its token private.
+2. Open the new bot's chat as the owner and press **Start**.
+3. Find the owner's numeric Telegram ID using `@userinfobot`; use that ID as `TELEGRAM_CHAT_ID`.
+4. Add both variables above in Vercel → Project Settings → Environment Variables for Preview and Production.
+5. Redeploy. After an order is successfully saved to Google Sheets, the API sends a Telegram message. If Telegram is unavailable, the saved order still succeeds.
+6. Never paste the bot token into GitHub, the website, or a public chat. If exposed, revoke it with BotFather and issue a new token.
 
 ## Owner order management
 The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
@@ -33,6 +44,6 @@ The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
 - Product price: 15 THB per bag (4 cookies).
 - Shipping fee is confirmed manually by the shop based on delivery area.
 - Customers track orders with order ID + phone number.
-- Never commit API keys, customer data, or a public Sheet link.
+- Never commit API keys, Telegram bot tokens, customer data, or a public Sheet link.
 - Free platform plans have usage limits and are subject to each provider's terms.
 - This MVP does not process online payments or integrate courier GPS tracking.
