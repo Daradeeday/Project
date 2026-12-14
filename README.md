@@ -40,6 +40,12 @@ The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
   - กำลังจัดส่ง
   - จัดส่งสำเร็จ
 
+## Development branch
+- Commerce-suite work is developed on `feature/rinda-commerce-suite` and is not production-ready until reviewed and tested.
+- Run automated checks with `npm test` (Node.js 18 or newer).
+- The API validates order fields and calculates the 15 THB unit price server-side; customer-submitted prices are ignored.
+- The repository Apps Script file is a setup template, not the live hardened deployment. Do not paste it over the live Apps Script project.
+
 ## Notes
 - Product price: 15 THB per bag (4 cookies).
 - Shipping fee is confirmed manually by the shop based on delivery area.
