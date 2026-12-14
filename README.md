@@ -61,3 +61,22 @@ The current login page is a foundation only; order management, payment review, a
 - Never commit API keys, Telegram bot tokens, customer data, or a public Sheet link.
 - Free platform plans have usage limits and are subject to each provider's terms.
 - This MVP does not process online payments or integrate courier GPS tracking.
+
+
+## Admin order management API extension (feature branch)
+The owner orders dashboard uses two additional Apps Script actions: `adminListOrders` and `adminUpdateOrder`. The extension is in `google-apps-script/AdminExtensions.gs`.
+
+To enable it safely in the existing live Apps Script project:
+1. Make a copy/version of the current deployed Apps Script project first.
+2. Add the contents of `AdminExtensions.gs` as a new script file.
+3. In the existing `doPost(e)`, after the existing API-key authorization check and before the unknown-action response, add:
+
+```javascript
+    if (payload.action === "adminListOrders") return handleAdminListOrders();
+    if (payload.action === "adminUpdateOrder") return handleAdminUpdateOrder(payload);
+```
+
+4. Save and deploy a new version only after testing against a test spreadsheet. The current live deployment is not changed by this repository commit.
+5. Owner API requests are authenticated by the Vercel signed session cookie; the Apps Script API key remains server-side in Vercel.
+
+The extension returns up to 500 recent orders and permits only shipping-fee and existing fulfillment-status updates. It does not expose admin actions to unauthenticated customers. Payment confirmation and inventory operations are intentionally separate modules and are not enabled by this extension.
