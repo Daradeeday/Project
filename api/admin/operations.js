@@ -24,9 +24,16 @@ module.exports = async (req, res) => {
 
   if (req.method === "GET") {
     try {
-      const result = await callSheet({ action: "adminListInventory" });
-      if (!result.ok) return res.status(400).json({ error: result.error || "โหลดข้อมูลไม่สำเร็จ" });
-      return res.status(200).json({ ingredients: result.ingredients || [], movements: result.movements || [] });
+      const [inventory, paymentData] = await Promise.all([
+        callSheet({ action: "adminListInventory" }),
+        callSheet({ action: "adminListPayments" })
+      ]);
+      if (!inventory.ok || !paymentData.ok) return res.status(400).json({ error: "โหลดข้อมูลไม่สำเร็จ" });
+      return res.status(200).json({
+        ingredients: inventory.ingredients || [],
+        movements: inventory.movements || [],
+        payments: paymentData.payments || []
+      });
     } catch {
       return res.status(503).json({ error: "ไม่สามารถโหลดข้อมูลคลังสินค้าได้" });
     }
