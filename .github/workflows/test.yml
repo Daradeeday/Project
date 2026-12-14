@@ -14,10 +14,50 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run automated tests
+
+      - name: Report runtime
         run: |
-          npm test
+          node --version
+          npm --version
+
+      - name: Test order validation
+        id: order_validation
+        continue-on-error: true
+        run: node --test tests/order-validation.test.js
+
+      - name: Test admin authentication
+        id: admin_auth
+        continue-on-error: true
+        run: node --test tests/admin-auth.test.js
+
+      - name: Test order API
+        id: orders_api
+        continue-on-error: true
+        run: node --test tests/orders-api.test.js
+
+      - name: Test inventory domain
+        id: inventory
+        continue-on-error: true
+        run: node --test tests/inventory.test.js
+
+      - name: Enforce all test results
+        if: always()
+        env:
+          ORDER_VALIDATION: ${{ steps.order_validation.outcome }}
+          ADMIN_AUTH: ${{ steps.admin_auth.outcome }}
+          ORDERS_API: ${{ steps.orders_api.outcome }}
+          INVENTORY: ${{ steps.inventory.outcome }}
+        run: |
+          echo "order-validation: $ORDER_VALIDATION"
+          echo "admin-auth: $ADMIN_AUTH"
+          echo "orders-api: $ORDERS_API"
+          echo "inventory: $INVENTORY"
+          test "$ORDER_VALIDATION" = "success"
+          test "$ADMIN_AUTH" = "success"
+          test "$ORDERS_API" = "success"
+          test "$INVENTORY" = "success"
