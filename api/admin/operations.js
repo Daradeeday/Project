@@ -1,0 +1,90 @@
+const { verifySession, getCookie, isSameOrigin } = require("../../lib/admin-auth");
+
+const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
+const API_KEY = process.env.ORDER_API_KEY;
+
+async function callSheet(payload) {
+  if (!SHEET_URL || !API_KEY) throw new Error("ระบบยังไม่ได้ตั้งค่า");
+  const response = await fetch(SHEET_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...payload, apiKey: API_KEY })
+  });
+  if (!response.ok) throw new Error("เชื่อมต่อฐานข้อมูลไม่สำเร็จ");
+  return response.json();
+}
+
+function owner(req) {
+  return verifySession(getCookie(req), process.env.ADMIN_SESSION_SECRET);
+}
+
+module.exports = async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, private");
+  if (!owner(req)) return res.status(401).json({ error: "กรุณาเข้าสู่ระบบใหม่" });
+
+  if (req.method === "GET") {
+    try {
+      const result = await callSheet({ action: "adminListInventory" });
+      if (!result.ok) return res.status(400).json({ error: result.error || "โหลดข้อมูลไม่สำเร็จ" });
+      return res.status(200).json({ ingredients: result.ingredients || [], movements: result.movements || [] });
+    } catch {
+      return res.status(503).json({ error: "ไม่สามารถโหลดข้อมูลคลังสินค้าได้" });
+    }
+  }
+
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "GET, POST");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+  if (!isSameOrigin(req)) return res.status(403).json({ error: "คำขอไม่ถูกต้อง" });
+
+  const body = req.body || {};
+  let payload;
+  if (body.action === "saveIngredient") {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const unit = typeof body.unit === "string" ? body.unit.trim() : "";
+    const unitCost = Number(body.unitCost), minimumStock = Number(body.minimumStock);
+    if (!name || !unit || !Number.isFinite(unitCost) || unitCost < 0 ||
+        !Number.isFinite(minimumStock) || minimumStock < 0) {
+      return res.status(400).json({ error: "ข้อมูลวัตถุดิบไม่ถูกต้อง" });
+    }
+    payload = { action: "adminSaveIngredient", name, unit, unitCost, minimumStock };
+    if (body.ingredientId) payload.ingredientId = String(body.ingredientId);
+    if (body.initialStock !== undefined) {
+      const initialStock = Number(body.initialStock);
+      if (!Number.isFinite(initialStock) || initialStock < 0) return res.status(400).json({ error: "สต็อกเริ่มต้นไม่ถูกต้อง" });
+      payload.initialStock = initialStock;
+    }
+  } else if (body.action === "recordMovement") {
+    const types = ["PURCHASE", "PRODUCTION_USE", "ADJUSTMENT_IN", "ADJUSTMENT_OUT"];
+    const quantity = Number(body.quantity);
+    if (!body.ingredientId || !types.includes(body.type) || !Number.isFinite(quantity) || quantity <= 0) {
+      return res.status(400).json({ error: "ข้อมูลเคลื่อนไหวสต็อกไม่ถูกต้อง" });
+    }
+    payload = {
+      action: "adminRecordStockMovement", ingredientId: String(body.ingredientId),
+      type: body.type, quantity, reference: String(body.reference || "").slice(0, 100),
+      note: String(body.note || "").slice(0, 300)
+    };
+  } else if (body.action === "createPayment") {
+    const orderId = String(body.orderId || "").trim().toUpperCase();
+    if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)) return res.status(400).json({ error: "เลขออเดอร์ไม่ถูกต้อง" });
+    payload = { action: "adminCreatePayment", orderId };
+  } else if (body.action === "updatePayment") {
+    const paymentId = String(body.paymentId || "");
+    if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId) || !["PAID", "REJECTED", "EXPIRED"].includes(body.state)) {
+      return res.status(400).json({ error: "ข้อมูลการชำระเงินไม่ถูกต้อง" });
+    }
+    payload = { action: "adminUpdatePayment", paymentId, state: body.state };
+  } else {
+    return res.status(400).json({ error: "ไม่รู้จักคำสั่ง" });
+  }
+
+  try {
+    const result = await callSheet(payload);
+    if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกไม่สำเร็จ" });
+    return res.status(200).json(result);
+  } catch {
+    return res.status(503).json({ error: "บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่" });
+  }
+};
