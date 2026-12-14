@@ -61,3 +61,22 @@ The dashboard currently supports order listing, searching, shipping-fee updates,
 
 ## Admin order management API extension (feature branch)
 The owner orders dashboard uses two additional Apps Script actions: `adminListOrders` and `adminUpdateOrder`. The integrated Apps Script reference is `google-apps-script/ProductionCode.gs`. `AdminExtensions.gs` is retained as a standalone reference only. The current live deployment is not changed by repository commits. Owner API requests are authenticated by the Vercel signed session cookie; the Apps Script API key remains server-side in Vercel. The dashboard lists up to 500 recent orders and permits shipping-fee and fulfillment-status updates. Payment confirmation and persistent inventory operations are not enabled yet.
+
+
+## Persistent payment and inventory API (feature branch)
+
+The branch now includes `google-apps-script/OperationalSheets.gs`, which adds guarded, persistent `Ingredients`, `StockMovements`, and `Payments` tabs. It must be added to the same Apps Script project as `ProductionCode.gs`; do not add the older `AdminExtensions.gs` because its function names overlap.
+
+New Apps Script actions:
+- `adminListInventory`: list ingredients and recent stock movements.
+- `adminSaveIngredient`: create or update an ingredient.
+- `adminRecordStockMovement`: record purchases, production usage, or adjustments; negative stock is rejected.
+- `adminCreatePayment`: create a pending payment record only after the order shipping fee is set.
+- `adminListPayments`: list recent payment records for owner review.
+- `adminUpdatePayment`: owner-side manual confirmation/rejection/expiry transition.
+
+The Vercel route `/api/admin/operations` requires the signed owner session and same-origin POST requests. It keeps the Apps Script API key server-side.
+
+**Not yet customer-payment complete:** PromptPay QR payload generation/display, customer slip upload to private Drive storage, customer slip-submission endpoint, and customer-facing payment status are not included. Inventory persistence is implemented at the ingredient/stock-movement level; recipe authoring, production batches, and automatic ingredient consumption are not yet included. Do not accept real customer payments or rely on this branch for production inventory until those parts and end-to-end tests are complete.
+
+The current branch's GitHub Actions test workflow has reported failures in recent runs; a completed green run is still required before release. The production Apps Script and Vercel deployment have not been changed by these branch commits.
