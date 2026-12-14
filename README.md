@@ -46,6 +46,14 @@ The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
 - The API validates order fields and calculates the 15 THB unit price server-side; customer-submitted prices are ignored.
 - The repository Apps Script file is a setup template, not the live hardened deployment. Do not paste it over the live Apps Script project.
 
+## Admin authentication foundation
+The owner login foundation is implemented on the feature branch only.
+Before testing it on a Vercel preview, configure these server-side Environment Variables:
+- `ADMIN_PASSWORD_HASH`: scrypt hash in `scrypt$<32-128 hex salt>$<128 hex hash>` format. Never store a plaintext password.
+- `ADMIN_SESSION_SECRET`: random secret of at least 32 bytes.
+The login endpoint issues a Secure, HttpOnly, SameSite=Strict cookie. Do not expose these values in client-side code, Sheets, Telegram, or GitHub.
+The current login page is a foundation only; order management, payment review, and inventory screens are not complete. Do not use this branch for real customer or payment operations yet.
+
 ## Notes
 - Product price: 15 THB per bag (4 cookies).
 - Shipping fee is confirmed manually by the shop based on delivery area.
