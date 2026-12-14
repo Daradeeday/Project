@@ -1,1 +1,38 @@
-# Project
+# RINDA HOMEMADE 🍪
+Mobile-first ordering website for homemade butter cookies. Customer orders and tracking are backed only by a private Google Sheet via Google Apps Script.
+
+## Files
+- `index.html`: storefront, order form, customer order tracking
+- `api/orders.js`: Vercel serverless API proxy
+- `google-apps-script/Code.gs`: Google Sheets integration
+- `README.md`: setup instructions
+
+## Google Sheets setup (required before accepting real orders)
+1. Create a new Google Sheet. Copy the spreadsheet ID from its URL.
+2. Open Extensions → Apps Script and paste `google-apps-script/Code.gs`.
+3. Replace `SHEET_ID` with the spreadsheet ID.
+4. Generate a long random secret and set `API_KEY` to it in Apps Script.
+5. Run `getSheet` once in Apps Script and authorize access.
+6. Deploy → New deployment → Web app. Execute as **Me**; access **Anyone**. Copy the deployment URL.
+7. In Vercel → Project Settings → Environment Variables, add:
+   - `GOOGLE_APPS_SCRIPT_URL` = Apps Script Web App URL
+   - `ORDER_API_KEY` = same random secret
+8. Redeploy the Vercel project.
+
+## Owner order management
+The Google Sheet tab `Orders` is created automatically. Keep the sheet private.
+- Column K (`shippingFee`): enter the delivery fee after checking the area.
+- Column L (`status`): update the status to one of:
+  - ได้รับคำสั่งซื้อแล้ว
+  - กำลังเตรียมสินค้า
+  - พร้อมจัดส่ง
+  - กำลังจัดส่ง
+  - จัดส่งสำเร็จ
+
+## Notes
+- Product price: 15 THB per bag (4 cookies).
+- Shipping fee is confirmed manually by the shop based on delivery area.
+- Customers track orders with order ID + phone number.
+- Never commit API keys, customer data, or a public Sheet link.
+- Free platform plans have usage limits and are subject to each provider's terms.
+- This MVP does not process online payments or integrate courier GPS tracking.
