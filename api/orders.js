@@ -18,24 +18,33 @@ async function notifyTelegram(order) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
     return { sent: false, reason: "Telegram is not configured" };
   }
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"]/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
+  }[ch]));
   const text = [
-    "🍪 RINDA HOMEMADE",
-    "มีคำสั่งซื้อใหม่!",
+    "🍪 <b>RINDA HOMEMADE</b>",
+    "━━━━━━━━━━━━━━━━━━",
+    "🛎️ <b>มีคำสั่งซื้อใหม่</b>",
     "",
-    `เลขออเดอร์: ${order.orderId}`,
-    `ลูกค้า: ${order.name}`,
-    `เบอร์โทร: ${order.phone}`,
-    `พื้นที่จัดส่ง: ${order.area}`,
-    `จำนวน: ${order.quantity} ถุง`,
-    `ยอดสินค้า: ${order.subtotal} บาท`,
+    "🧾 <b>ข้อมูลคำสั่งซื้อ</b>",
+    `เลขออเดอร์: <code>${escapeHtml(order.orderId)}</code>`,
+    `📦 จำนวน: <b>${escapeHtml(order.quantity)} ถุง</b>`,
+    "",
+    "👤 <b>ข้อมูลลูกค้า</b>",
+    `ชื่อ: ${escapeHtml(order.name)}`,
+    `โทร: <code>${escapeHtml(order.phone)}</code>`,
+    `พื้นที่: ${escapeHtml(order.area)}`,
+    "",
+    "💰 <b>สรุปยอด</b>",
+    `ค่าสินค้า: <b>${escapeHtml(order.subtotal)} บาท</b>`,
     "ค่าจัดส่ง: รอยืนยัน",
-    "",
-    "สถานะ: ได้รับคำสั่งซื้อแล้ว"
-  ].join("\\n");
+    "━━━━━━━━━━━━━━━━━━",
+    "🟢 <b>สถานะ: ได้รับคำสั่งซื้อแล้ว</b>"
+  ].join("\n");
   const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text })
+    body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: "HTML" })
   });
   if (!response.ok) {
     // Do not expose Telegram credentials or fail an order already saved to Sheets.
