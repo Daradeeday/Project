@@ -60,7 +60,7 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const b = req.body || {};
       const name = String(b.name || "").trim();
-      const phone = String(b.phone || "").replace(/\\D/g, "");
+      const phone = String(b.phone || "").replace(/\D/g, "");
       const address = String(b.address || "").trim();
       const area = String(b.area || "");
       const quantity = Number(b.quantity);
@@ -84,7 +84,7 @@ module.exports = async (req, res) => {
     }
     if (req.method === "GET") {
       const id = String(req.query.id || "").trim();
-      const phone = String(req.query.phone || "").replace(/\\D/g, "");
+      const phone = String(req.query.phone || "").replace(/\D/g, "");
       if (!/^RH-[A-Z0-9-]{8,32}$/i.test(id) || phone.length < 9 || phone.length > 10) {
         return res.status(400).json({ error: "กรุณากรอกเลขออเดอร์และเบอร์โทรให้ถูกต้อง" });
       }
