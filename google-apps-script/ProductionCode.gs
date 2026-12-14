@@ -2,10 +2,9 @@
  * RINDA HOMEMADE — Google Apps Script API
  * Reference build for the feature branch.
  * IMPORTANT: test against a COPY of the production spreadsheet before deploying.
- * Script Property required: ORDER_API_KEY
+ * Script Properties required: ORDER_API_KEY and SHEET_ID
  */
 const CONFIG = Object.freeze({
-  SHEET_ID: "1NtbNMo7hncXvI53Tpm-QO7ZDbvVBZ6KEeWI8eQ9tdi4",
   TAB_NAME: "Orders", UNIT_PRICE: 15, MAX_QUANTITY: 1000,
   MAX_NAME_LENGTH: 120, MAX_ADDRESS_LENGTH: 500,
   MAX_AREA_LENGTH: 120, MAX_NOTE_LENGTH: 500
@@ -104,7 +103,7 @@ function handleAdminUpdateOrder(p) {
   } finally { lock.releaseLock(); }
 }
 function getSheet() {
-  const spreadsheet=SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  const sheetId=PropertiesService.getScriptProperties().getProperty("SHEET_ID");\n  if(!sheetId) throw new Error("SHEET_ID script property is not configured");\n  const spreadsheet=SpreadsheetApp.openById(sheetId);
   let sheet=spreadsheet.getSheetByName(CONFIG.TAB_NAME);
   if(!sheet){sheet=spreadsheet.insertSheet(CONFIG.TAB_NAME);}
   if(sheet.getLastRow()===0){sheet.appendRow(HEADERS);sheet.setFrozenRows(1);}
