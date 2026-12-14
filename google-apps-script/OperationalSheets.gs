@@ -10,7 +10,7 @@ const RH_OPERATIONAL_HEADERS = Object.freeze({
 });
 
 function getOperationalSheet_(name) {
-  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty("SHEET_ID"));
+  const ss = getSheet().getParent();
   const headers = RH_OPERATIONAL_HEADERS[name];
   if (!headers) throw new Error("Unsupported operational sheet");
   let sheet = ss.getSheetByName(name);
