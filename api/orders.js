@@ -34,7 +34,7 @@ async function notifyTelegram(order) {
     `ค่าสินค้า: <b>${escapeHtml(order.subtotal)} บาท</b>`,
     "ค่าจัดส่ง: รอยืนยันจากร้าน",
     "สถานะ: ได้รับคำสั่งซื้อแล้ว"
-  ].join("\\n");
+  ].join("\n");
 
   try {
     const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
@@ -87,7 +87,7 @@ module.exports = async (req, res) => {
 
     if (req.method === "GET") {
       const id = String(req.query?.id || "").trim();
-      const phone = String(req.query?.phone || "").replace(/\\D/g, "");
+      const phone = String(req.query?.phone || "").replace(/\D/g, "");
       if (!/^RH-[A-Z0-9-]{8,32}$/i.test(id) || phone.length < 9 || phone.length > 10) {
         return res.status(400).json({ error: "กรุณากรอกเลขออเดอร์และเบอร์โทรให้ถูกต้อง" });
       }
