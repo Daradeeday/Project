@@ -50,7 +50,7 @@ jobs:
         continue-on-error: true
         run: node --test tests/admin-orders.test.js
 
-      - name: Enforce all test results
+      - name: Test payment state machine\n        id: payment\n        continue-on-error: true\n        run: node --test tests/payment.test.js\n\n      - name: Enforce all test results
         if: always()
         env:
           ORDER_VALIDATION: ${{ steps.order_validation.outcome }}
