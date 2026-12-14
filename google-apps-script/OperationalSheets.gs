@@ -167,3 +167,17 @@ function adminUpdatePayment(p) {
     return json({ok:true,state:nextState});
   } finally { lock.releaseLock(); }
 }
+
+
+function adminListPayments() {
+  const sheet = getOperationalSheet_("Payments"), last = sheet.getLastRow();
+  const payments = last < 2 ? [] : sheet.getRange(2,1,last-1,10).getValues().slice(-300).reverse().map(r => ({
+    paymentId:String(r[0]), orderId:String(r[1]), subtotal:Number(r[2]),
+    shippingFee:Number(r[3]), total:Number(r[4]), state:String(r[5]),
+    slipFileId:String(r[6] || ""),
+    createdAt:r[7] instanceof Date ? r[7].toISOString() : String(r[7] || ""),
+    updatedAt:r[8] instanceof Date ? r[8].toISOString() : String(r[8] || ""),
+    verifiedAt:r[9] instanceof Date ? r[9].toISOString() : String(r[9] || "")
+  }));
+  return json({ok:true,payments});
+}
