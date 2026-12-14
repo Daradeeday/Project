@@ -22,6 +22,11 @@ function doPost(e) {
       case "track": return handleTrack(payload);
       case "adminListOrders": return handleAdminListOrders();
       case "adminUpdateOrder": return handleAdminUpdateOrder(payload);
+      case "adminListInventory": return handleAdminListInventory();
+      case "adminSaveIngredient": return handleAdminSaveIngredient(payload);
+      case "adminRecordStockMovement": return handleAdminRecordStockMovement(payload);
+      case "adminCreatePayment": return handleAdminCreatePayment(payload);
+      case "adminUpdatePayment": return handleAdminUpdatePayment(payload);
       default: return json({ok:false,error:"Unknown action"});
     }
   } catch (error) {
@@ -86,7 +91,7 @@ function handleAdminUpdateOrder(p) {
   if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)) return json({ok:false,error:"Invalid order ID"});
   const hasShipping=Object.prototype.hasOwnProperty.call(p,"shippingFee"), hasStatus=Object.prototype.hasOwnProperty.call(p,"status");
   if (!hasShipping&&!hasStatus) return json({ok:false,error:"No changes supplied"});
-  if (hasShipping&&(!Number.isSafeInteger(Number(p.shippingFee))||Number(p.shippingFee)<0||Number(p.shippingFee)>100000)) return json({ok:false,error:"Invalid shipping fee"});
+  if (hasShipping&&(p.shippingFee === "" || p.shippingFee === null || p.shippingFee === undefined || !Number.isSafeInteger(Number(p.shippingFee))||Number(p.shippingFee)<0||Number(p.shippingFee)>100000)) return json({ok:false,error:"Invalid shipping fee"});
   if (hasStatus&&ORDER_STATUSES.indexOf(String(p.status))===-1) return json({ok:false,error:"Invalid status"});
   const lock=LockService.getScriptLock();
   if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
