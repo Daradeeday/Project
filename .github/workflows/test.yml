@@ -45,6 +45,11 @@ jobs:
         continue-on-error: true
         run: node --test tests/inventory.test.js
 
+      - name: Test admin order management
+        id: admin_orders
+        continue-on-error: true
+        run: node --test tests/admin-orders.test.js
+
       - name: Enforce all test results
         if: always()
         env:
@@ -52,12 +57,15 @@ jobs:
           ADMIN_AUTH: ${{ steps.admin_auth.outcome }}
           ORDERS_API: ${{ steps.orders_api.outcome }}
           INVENTORY: ${{ steps.inventory.outcome }}
+          ADMIN_ORDERS: ${{ steps.admin_orders.outcome }}
         run: |
           echo "order-validation: $ORDER_VALIDATION"
           echo "admin-auth: $ADMIN_AUTH"
           echo "orders-api: $ORDERS_API"
           echo "inventory: $INVENTORY"
+          echo "admin-orders: $ADMIN_ORDERS"
           test "$ORDER_VALIDATION" = "success"
           test "$ADMIN_AUTH" = "success"
           test "$ORDERS_API" = "success"
           test "$INVENTORY" = "success"
+          test "$ADMIN_ORDERS" = "success"
