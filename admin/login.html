@@ -39,7 +39,7 @@ form.addEventListener("submit",async event=>{
     const response=await fetch("/api/admin/auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("password").value})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"เข้าสู่ระบบไม่สำเร็จ");
-    message.style.color="#477657";message.textContent="เข้าสู่ระบบสำเร็จ แต่หน้าจัดการร้านค้ายังอยู่ระหว่างพัฒนา";
+    location.href="/admin/dashboard.html";
   }catch(error){message.style.color="#a33";message.textContent=error.message}
   finally{button.disabled=false;button.textContent="เข้าสู่ระบบ"}
 });
