@@ -103,7 +103,9 @@ function handleAdminUpdateOrder(p) {
   } finally { lock.releaseLock(); }
 }
 function getSheet() {
-  const sheetId=PropertiesService.getScriptProperties().getProperty("SHEET_ID");\n  if(!sheetId) throw new Error("SHEET_ID script property is not configured");\n  const spreadsheet=SpreadsheetApp.openById(sheetId);
+  const sheetId=PropertiesService.getScriptProperties().getProperty("SHEET_ID");
+  if(!sheetId) throw new Error("SHEET_ID script property is not configured");
+  const spreadsheet=SpreadsheetApp.openById(sheetId);
   let sheet=spreadsheet.getSheetByName(CONFIG.TAB_NAME);
   if(!sheet){sheet=spreadsheet.insertSheet(CONFIG.TAB_NAME);}
   if(sheet.getLastRow()===0){sheet.appendRow(HEADERS);sheet.setFrozenRows(1);}
