@@ -45,8 +45,6 @@ function normalizePhone(v) {
   if (n.startsWith("66") && n.length === 11) n = "0" + n.slice(2);
   return n;
 }
-module.exports._test = { crc16, promptPayPayload };
-
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, private");
   try {
@@ -93,3 +91,5 @@ module.exports = async (req, res) => {
     return res.status(503).json({ error: "ระบบชำระเงินขัดข้องชั่วคราว กรุณาลองใหม่" });
   }
 };
+
+module.exports._test = { crc16, promptPayPayload };
