@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#fff7ed">
+<title>เข้าสู่ระบบผู้ดูแล | RINDA HOMEMADE</title>
+<style>
+:root{--ink:#493326;--muted:#806c5e;--cream:#fff8ef;--brown:#8b5739;--line:#ead9c8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(100%,420px);background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 12px 40px #754a1812}
+.logo{text-align:center;font-size:42px}h1{text-align:center;font-size:25px;margin:8px 0}p{color:var(--muted);text-align:center;font-size:14px}
+label{display:block;font-weight:700;margin:22px 0 8px}input{width:100%;padding:14px;border:2px solid var(--line);border-radius:12px;font:inherit}
+button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--brown);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+button:disabled{opacity:.65;cursor:wait}.message{min-height:24px;color:#a33;text-align:center;font-size:14px;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<div class="logo">🍪 🧈</div>
+<h1>RINDA HOMEMADE</h1>
+<p>ระบบสำหรับเจ้าของร้านเท่านั้น</p>
+<form id="login">
+<label for="password">รหัสผ่านผู้ดูแล</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+<button id="submit" type="submit">เข้าสู่ระบบ</button>
+<div class="message" id="message" role="status" aria-live="polite"></div>
+</form>
+</main>
+<script>
+const form=document.getElementById("login");
+const button=document.getElementById("submit");
+const message=document.getElementById("message");
+form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  button.disabled=true;button.textContent="กำลังตรวจสอบ…";message.textContent="";
+  try{
+    const response=await fetch("/api/admin/auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("password").value})});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"เข้าสู่ระบบไม่สำเร็จ");
+    location.href="/admin/dashboard.html";
+  }catch(error){message.style.color="#a33";message.textContent=error.message}
+  finally{button.disabled=false;button.textContent="เข้าสู่ระบบ"}
+});
+</script>
+</body>
+</html>

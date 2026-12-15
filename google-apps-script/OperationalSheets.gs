@@ -1,0 +1,183 @@
+/**
+ * RINDA HOMEMADE — persistent payment and inventory operations.
+ * Load alongside ProductionCode.gs in the same Apps Script project.
+ * These actions are intended to be called only by authenticated Vercel server routes.
+ */
+const RH_OPERATIONAL_HEADERS = Object.freeze({
+  Ingredients: ["ingredientId","name","unit","unitCost","currentStock","minimumStock","updatedAt"],
+  StockMovements: ["movementId","ingredientId","type","quantity","unit","reference","note","createdAt"],
+  Payments: ["paymentId","orderId","subtotal","shippingFee","total","state","slipFileId","createdAt","updatedAt","verifiedAt"]
+});
+
+function getOperationalSheet_(name) {
+  const ss = getSheet().getParent();
+  const headers = RH_OPERATIONAL_HEADERS[name];
+  if (!headers) throw new Error("Unsupported operational sheet");
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
+  } else {
+    const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0].map(v => String(v).trim());
+    if (!headers.every((h, i) => actual[i] === h)) throw new Error(name + " sheet header mismatch");
+  }
+  return sheet;
+}
+
+function adminListInventory() {
+  const sheet = getOperationalSheet_("Ingredients");
+  const last = sheet.getLastRow();
+  const ingredients = last < 2 ? [] : sheet.getRange(2, 1, last - 1, 7).getValues().map(r => ({
+    ingredientId: String(r[0]), name: String(r[1]), unit: String(r[2]),
+    unitCost: Number(r[3]), currentStock: Number(r[4]), minimumStock: Number(r[5]),
+    updatedAt: r[6] instanceof Date ? r[6].toISOString() : String(r[6] || "")
+  }));
+  const movementsSheet = getOperationalSheet_("StockMovements");
+  const mLast = movementsSheet.getLastRow();
+  const movements = mLast < 2 ? [] : movementsSheet.getRange(Math.max(2, mLast - 99), 1, Math.min(100, mLast - 1), 8).getValues().reverse().map(r => ({
+    movementId: String(r[0]), ingredientId: String(r[1]), type: String(r[2]),
+    quantity: Number(r[3]), unit: String(r[4]), reference: String(r[5] || ""),
+    note: String(r[6] || ""), createdAt: r[7] instanceof Date ? r[7].toISOString() : String(r[7] || "")
+  }));
+  return json({ok:true, ingredients, movements});
+}
+
+function adminSaveIngredient(p) {
+  const name = cleanText(p.name, 120), unit = cleanText(p.unit, 24);
+  const unitCost = Number(p.unitCost), minimumStock = Number(p.minimumStock);
+  if (!name || !unit || !Number.isFinite(unitCost) || unitCost < 0 ||
+      !Number.isFinite(minimumStock) || minimumStock < 0) {
+    return json({ok:false,error:"Invalid ingredient fields"});
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
+  try {
+    const sheet = getOperationalSheet_("Ingredients"), last = sheet.getLastRow();
+    const requestedId = String(p.ingredientId || "").trim();
+    const id = requestedId || ("ING-" + Utilities.getUuid().slice(0, 8).toUpperCase());
+    let rowNumber = -1;
+    if (last >= 2) {
+      const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+      for (let i=0;i<ids.length;i++) if (String(ids[i][0]) === id) { rowNumber=i+2; break; }
+    }
+    const now = new Date();
+    if (rowNumber === -1) {
+      const initialStock = p.initialStock === undefined || p.initialStock === "" ? 0 : Number(p.initialStock);
+      if (!Number.isFinite(initialStock) || initialStock < 0) return json({ok:false,error:"Invalid initial stock"});
+      sheet.appendRow([id,safeCellText(name),safeCellText(unit),unitCost,initialStock,minimumStock,now]);
+    } else {
+      const currentStock = Number(sheet.getRange(rowNumber,5).getValue());
+      sheet.getRange(rowNumber,2,1,6).setValues([[safeCellText(name),safeCellText(unit),unitCost,currentStock,minimumStock,now]]);
+    }
+    return json({ok:true,ingredientId:id});
+  } finally { lock.releaseLock(); }
+}
+
+function adminRecordStockMovement(p) {
+  const ingredientId = String(p.ingredientId || "").trim();
+  const type = String(p.type || "");
+  const quantity = Number(p.quantity);
+  const allowed = ["PURCHASE","PRODUCTION_USE","ADJUSTMENT_IN","ADJUSTMENT_OUT"];
+  if (!ingredientId || allowed.indexOf(type) === -1 || !Number.isFinite(quantity) || quantity <= 0) {
+    return json({ok:false,error:"Invalid stock movement"});
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
+  try {
+    const sheet = getOperationalSheet_("Ingredients"), last = sheet.getLastRow();
+    if (last < 2) return json({ok:false,error:"Ingredient not found"});
+    const rows = sheet.getRange(2,1,last-1,7).getValues();
+    let target = -1, ingredient;
+    for(let i=0;i<rows.length;i++) if(String(rows[i][0])===ingredientId){target=i+2;ingredient=rows[i];break;}
+    if(target===-1) return json({ok:false,error:"Ingredient not found"});
+    const increase = type === "PURCHASE" || type === "ADJUSTMENT_IN";
+    const current = Number(ingredient[4]), next = current + (increase ? quantity : -quantity);
+    if (!Number.isFinite(current) || next < 0) return json({ok:false,error:"Insufficient stock"});
+    const now = new Date();
+    sheet.getRange(target,5).setValue(next);
+    sheet.getRange(target,7).setValue(now);
+    getOperationalSheet_("StockMovements").appendRow([
+      "MOV-" + Utilities.getUuid().slice(0,8).toUpperCase(), ingredientId, type, quantity,
+      safeCellText(String(ingredient[2])), safeCellText(cleanText(p.reference,100)),
+      safeCellText(cleanText(p.note,300)), now
+    ]);
+    return json({ok:true,currentStock:next});
+  } finally { lock.releaseLock(); }
+}
+
+function adminCreatePayment(p) {
+  const orderId = String(p.orderId || "").trim().toUpperCase();
+  if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)) return json({ok:false,error:"Invalid order ID"});
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
+  try {
+    const orders = getSheet(), last = orders.getLastRow();
+    if (last < 2) return json({ok:false,error:"Order not found"});
+    const rows = orders.getRange(2,1,last-1,HEADERS.length).getValues();
+    let row;
+    for(let i=0;i<rows.length;i++) if(String(rows[i][1]).toUpperCase()===orderId){row=rows[i];break;}
+    if (!row) return json({ok:false,error:"Order not found"});
+    if (row[10] === "" || row[10] === null || row[10] === undefined) return json({ok:false,error:"Shipping fee must be set first"});
+    const subtotal = Number(row[9]), shippingFee = Number(row[10]), total = subtotal + shippingFee;
+    if (!Number.isSafeInteger(subtotal) || !Number.isSafeInteger(shippingFee) || !Number.isSafeInteger(total)) {
+      return json({ok:false,error:"Invalid order total"});
+    }
+    const payments = getOperationalSheet_("Payments"), pLast = payments.getLastRow();
+    if (pLast >= 2) {
+      const prior = payments.getRange(2,1,pLast-1,10).getValues();
+      for(let i=0;i<prior.length;i++) {
+        if(String(prior[i][1])===orderId && ["PENDING_PAYMENT","SLIP_SUBMITTED","PAID"].indexOf(String(prior[i][5]))!==-1) {
+          return json({ok:false,error:"An active payment record already exists"});
+        }
+      }
+    }
+    const now = new Date(), paymentId = "PAY-" + Utilities.getUuid().toUpperCase();
+    payments.appendRow([paymentId,orderId,subtotal,shippingFee,total,"PENDING_PAYMENT","",now,now,""]);
+    return json({ok:true,payment:{paymentId,orderId,subtotal,shippingFee,total,state:"PENDING_PAYMENT"}});
+  } finally { lock.releaseLock(); }
+}
+
+function adminUpdatePayment(p) {
+  const paymentId = String(p.paymentId || "").trim();
+  const nextState = String(p.state || "");
+  if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId) || ["PAID","REJECTED","EXPIRED"].indexOf(nextState) === -1) {
+    return json({ok:false,error:"Invalid payment update"});
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
+  try {
+    const sheet = getOperationalSheet_("Payments"), last = sheet.getLastRow();
+    if (last < 2) return json({ok:false,error:"Payment not found"});
+    const rows = sheet.getRange(2,1,last-1,10).getValues();
+    let target=-1, current="";
+    for(let i=0;i<rows.length;i++) if(String(rows[i][0])===paymentId){target=i+2;current=String(rows[i][5]);break;}
+    if(target===-1) return json({ok:false,error:"Payment not found"});
+    const transitions = {
+      PENDING_PAYMENT:["PAID","EXPIRED"],
+      SLIP_SUBMITTED:["PAID","REJECTED","EXPIRED"],
+      REJECTED:["EXPIRED"]
+    };
+    if(!transitions[current] || transitions[current].indexOf(nextState)===-1) return json({ok:false,error:"Payment state transition not allowed"});
+    const now=new Date();
+    sheet.getRange(target,6).setValue(nextState);
+    sheet.getRange(target,9).setValue(now);
+    if(nextState==="PAID") sheet.getRange(target,10).setValue(now);
+    SpreadsheetApp.flush();
+    return json({ok:true,state:nextState});
+  } finally { lock.releaseLock(); }
+}
+
+
+function adminListPayments() {
+  const sheet = getOperationalSheet_("Payments"), last = sheet.getLastRow();
+  const payments = last < 2 ? [] : sheet.getRange(2,1,last-1,10).getValues().slice(-300).reverse().map(r => ({
+    paymentId:String(r[0]), orderId:String(r[1]), subtotal:Number(r[2]),
+    shippingFee:Number(r[3]), total:Number(r[4]), state:String(r[5]),
+    slipFileId:String(r[6] || ""),
+    createdAt:r[7] instanceof Date ? r[7].toISOString() : String(r[7] || ""),
+    updatedAt:r[8] instanceof Date ? r[8].toISOString() : String(r[8] || ""),
+    verifiedAt:r[9] instanceof Date ? r[9].toISOString() : String(r[9] || "")
+  }));
+  return json({ok:true,payments});
+}
