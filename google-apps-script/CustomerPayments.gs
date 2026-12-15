@@ -75,3 +75,17 @@ function customerSubmitSlip(p) {
     return json({ok:true,state:"SLIP_SUBMITTED"});
   } finally { lock.releaseLock(); }
 }
+
+function adminGetPaymentSlip(p) {
+  const paymentId=String(p.paymentId||"").trim();
+  if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId)) return json({ok:false,error:"Invalid payment"});
+  const sheet=paymentSheetWithExpiry_(), last=sheet.getLastRow();
+  if(last<2)return json({ok:false,error:"Payment not found"});
+  const rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
+  for(let i=0;i<rows.length;i++) if(String(rows[i][0])===paymentId){
+    if(String(rows[i][5])!=="SLIP_SUBMITTED" || !rows[i][6]) return json({ok:false,error:"Slip not available"});
+    const file=DriveApp.getFileById(String(rows[i][6])), blob=file.getBlob();
+    return json({ok:true,mimeType:blob.getContentType(),fileName:file.getName(),base64:Utilities.base64Encode(blob.getBytes())});
+  }
+  return json({ok:false,error:"Payment not found"});
+}
