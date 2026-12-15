@@ -2,7 +2,7 @@ const QRCode = require("qrcode");
 
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const API_KEY = process.env.ORDER_API_KEY;
-const PROMPTPAY_ID = String(process.env.PROMPTPAY_ID || "").replace(/\\D/g, "");
+const PROMPTPAY_ID = String(process.env.PROMPTPAY_ID || "").replace(/\D/g, "");
 const BANK_NAME = process.env.BANK_NAME || "";
 const BANK_ACCOUNT_NAME = process.env.BANK_ACCOUNT_NAME || "";
 const BANK_ACCOUNT_NUMBER = process.env.BANK_ACCOUNT_NUMBER || "";
@@ -17,7 +17,6 @@ async function callSheet(payload) {
   if (!response.ok) throw new Error("เชื่อมต่อฐานข้อมูลไม่สำเร็จ");
   return response.json();
 }
-
 function crc16(text) {
   let crc = 0xffff;
   for (let i = 0; i < text.length; i++) {
@@ -35,20 +34,20 @@ function promptPayPayload(phone, amount) {
   const normalized = phone.length === 10 ? "0066" + phone.slice(1) : phone;
   const merchant = tlv("00", "A000000677010111") + tlv("01", normalized);
   const account = tlv("29", merchant);
-  const amountText = Number(amount).toFixed(2);
   const body = tlv("00", "01") + tlv("01", "12") + account +
-    tlv("52", "0000") + tlv("53", "764") + tlv("54", amountText) +
+    tlv("52", "0000") + tlv("53", "764") + tlv("54", Number(amount).toFixed(2)) +
     tlv("58", "TH") + tlv("63", "04");
   return body + crc16(body);
 }
 function validOrderId(v) { return /^RH-[0-9]{8}-[A-F0-9]{8}$/.test(v); }
 function normalizePhone(v) {
-  let n = String(v || "").replace(/\\D/g, "");
+  let n = String(v || "").replace(/\D/g, "");
   if (n.startsWith("66") && n.length === 11) n = "0" + n.slice(2);
   return n;
 }
+module.exports._test = { crc16, promptPayPayload };
 
-module.exports._test = { crc16, promptPayPayload };\n\nmodule.exports = async (req, res) => {
+module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, private");
   try {
     if (req.method === "GET") {
