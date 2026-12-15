@@ -133,7 +133,10 @@ function adminCreatePayment(p) {
       }
     }
     const now = new Date(), paymentId = "PAY-" + Utilities.getUuid().toUpperCase();
-    const expiresAt = new Date(now.getTime() + 12 * 60 * 60 * 1000);\n    const paymentHeaders = payments.getRange(1, 1, 1, payments.getLastColumn()).getValues()[0].map(v => String(v).trim());\n    if (paymentHeaders.indexOf("expiresAt") === -1) payments.getRange(1, payments.getLastColumn() + 1).setValue("expiresAt");\n    payments.appendRow([paymentId,orderId,subtotal,shippingFee,total,"PENDING_PAYMENT","",now,now,"",expiresAt]);
+    const expiresAt = new Date(now.getTime() + 12 * 60 * 60 * 1000);
+    const paymentHeaders = payments.getRange(1, 1, 1, payments.getLastColumn()).getValues()[0].map(v => String(v).trim());
+    if (paymentHeaders.indexOf("expiresAt") === -1) payments.getRange(1, payments.getLastColumn() + 1).setValue("expiresAt");
+    payments.appendRow([paymentId,orderId,subtotal,shippingFee,total,"PENDING_PAYMENT","",now,now,"",expiresAt]);
     return json({ok:true,payment:{paymentId,orderId,subtotal,shippingFee,total,state:"PENDING_PAYMENT"}});
   } finally { lock.releaseLock(); }
 }
@@ -177,7 +180,8 @@ function adminListPayments() {
     slipFileId:String(r[6] || ""),
     createdAt:r[7] instanceof Date ? r[7].toISOString() : String(r[7] || ""),
     updatedAt:r[8] instanceof Date ? r[8].toISOString() : String(r[8] || ""),
-    verifiedAt:r[9] instanceof Date ? r[9].toISOString() : String(r[9] || ""),\n    expiresAt:r[10] instanceof Date ? r[10].toISOString() : String(r[10] || "")
+    verifiedAt:r[9] instanceof Date ? r[9].toISOString() : String(r[9] || ""),
+    expiresAt:r[10] instanceof Date ? r[10].toISOString() : String(r[10] || "")
   }));
   return json({ok:true,payments});
 }
