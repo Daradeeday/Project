@@ -18,9 +18,10 @@
 <div class="wide"><button id="save" type="submit">บันทึกค่าใช้จ่าย</button></div>
 </form></section>
 <section class="card"><div class="top"><h2 style="margin:0">รายการค่าใช้จ่าย</h2><span class="muted" id="expenseCount"></span></div><div class="tablewrap"><table><thead><tr><th>วันที่</th><th>หมวดหมู่</th><th>รายละเอียด</th><th>จำนวนเงิน</th></tr></thead><tbody id="expenseRows"><tr><td colspan="4" class="empty">กำลังโหลด…</td></tr></tbody></table></div></section>
+<section class="card"><h2 style="margin-top:0">จัดการการชำระเงิน</h2><p class="muted">สร้างรายการชำระหลังยืนยันค่าส่งแล้ว และกดยืนยัน PAID หลังตรวจสอบว่าได้รับเงินจริงเท่านั้น</p><div class="tablewrap"><table><thead><tr><th>ออเดอร์</th><th>ยอดรวม</th><th>สถานะชำระ</th><th>การดำเนินการ</th></tr></thead><tbody id="managePaymentRows"><tr><td colspan="4" class="empty">กำลังโหลด…</td></tr></tbody></table></div></section>
 <section class="card"><h2 style="margin-top:0">รายการรับชำระ</h2><div class="muted" style="margin-bottom:10px">แสดงเฉพาะรายการที่สถานะ PAID เท่านั้น</div><div class="tablewrap"><table><thead><tr><th>วันที่รับเงิน</th><th>เลขออเดอร์</th><th>ยอดรับชำระ</th><th>สถานะ</th></tr></thead><tbody id="paymentRows"><tr><td colspan="4" class="empty">กำลังโหลด…</td></tr></tbody></table></div></section>
 </main><script>
-const $=id=>document.getElementById(id);let data={payments:[],expenses:[]};
+const $=id=>document.getElementById(id);let data={orders:[],payments:[],expenses:[]};
 const now=new Date(), pad=n=>String(n).padStart(2,"0"), today=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
 $("month").value=today.slice(0,7);$("expenseDate").value=today;
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -36,8 +37,19 @@ function render(){
  $("expenseCount").textContent=ex.length+" รายการ";
  $("expenseRows").innerHTML=ex.length?ex.map(e=>"<tr><td>"+esc(e.date)+"</td><td><span class='tag'>"+esc(e.category)+"</span></td><td>"+esc(e.description)+"</td><td>"+money(e.amount)+"</td></tr>").join(""):'<tr><td colspan="4" class="empty">ไม่มีค่าใช้จ่ายในเดือนนี้</td></tr>';
  $("paymentRows").innerHTML=paid.length?paid.map(p=>"<tr><td>"+esc(dateOf(p.verifiedAt||p.updatedAt||p.createdAt))+"</td><td>"+esc(p.orderId)+"</td><td>"+money(p.total)+"</td><td><span class='tag'>รับเงินแล้ว</span></td></tr>").join(""):'<tr><td colspan="4" class="empty">ไม่มีรายการรับชำระในเดือนนี้</td></tr>';
+ const activeByOrder=new Map(data.payments.filter(p=>["PENDING_PAYMENT","SLIP_SUBMITTED","PAID"].includes(p.state)).map(p=>[p.orderId,p]));
+ const eligible=data.orders.filter(o=>o.shippingFee!==null&&o.shippingFee!==undefined&&o.shippingFee!=="");
+ const rows=eligible.map(o=>{const p=activeByOrder.get(o.orderId);const total=Number(o.subtotal||0)+Number(o.shippingFee||0);let action="";
+ if(!p) action="<button type='button' onclick='createPayment("+JSON.stringify(o.orderId)+")'>สร้างรายการชำระ</button>";
+ else if(p.state==="PENDING_PAYMENT"||p.state==="SLIP_SUBMITTED") action="<button type='button' onclick='updatePayment("+JSON.stringify(p.paymentId)+",\'PAID\')'>ยืนยันรับเงินจริง</button> <button class='secondary' type='button' onclick='updatePayment("+JSON.stringify(p.paymentId)+",\'REJECTED\')'>ปฏิเสธ</button>";
+ else action="<span class='tag'>"+(p.state==="PAID"?"รับเงินแล้ว":esc(p.state))+"</span>";
+ return "<tr><td>"+esc(o.orderId)+"</td><td>"+money(p?p.total:total)+"</td><td>"+esc(p?p.state:"ยังไม่มีรายการ")+"</td><td>"+action+"</td></tr>";
+ });
+ $("managePaymentRows").innerHTML=rows.length?rows.join(""):'<tr><td colspan="4" class="empty">ยังไม่มีออเดอร์ที่กำหนดค่าส่งแล้ว</td></tr>';
 }
-async function load(){ $("message").textContent="กำลังโหลดข้อมูล…";$("message").className="message";try{data=await request("/api/admin/finance");data.payments=data.payments||[];data.expenses=data.expenses||[];render();$("message").textContent="โหลดข้อมูลสำเร็จ"}catch(e){$("message").textContent=e.message;$("message").className="message error"}}
+async function load(){ $("message").textContent="กำลังโหลดข้อมูล…";$("message").className="message";try{data=await request("/api/admin/finance");data.orders=data.orders||[];data.payments=data.payments||[];data.expenses=data.expenses||[];render();$("message").textContent="โหลดข้อมูลสำเร็จ"}catch(e){$("message").textContent=e.message;$("message").className="message error"}}
 $("expenseForm").addEventListener("submit",async e=>{e.preventDefault();$("save").disabled=true;$("message").textContent="กำลังบันทึก…";try{await request("/api/admin/finance",{method:"POST",body:JSON.stringify({action:"saveExpense",date:$("expenseDate").value,category:$("category").value,amount:Number($("amount").value),description:$("description").value.trim()})});$("amount").value="";$("description").value="";await load();$("message").textContent="บันทึกค่าใช้จ่ายแล้ว"}catch(err){$("message").textContent=err.message;$("message").className="message error"}finally{$("save").disabled=false}});
+async function createPayment(orderId){if(!confirm("สร้างรายการเรียกเก็บเงินสำหรับ "+orderId+" หรือไม่?"))return;try{await request("/api/admin/operations",{method:"POST",body:JSON.stringify({action:"createPayment",orderId})});await load();$("message").textContent="สร้างรายการชำระแล้ว"}catch(e){$("message").textContent=e.message;$("message").className="message error"}}
+async function updatePayment(paymentId,state){const msg=state==="PAID"?"ยืนยันว่าได้รับเงินจริงและตรวจสอบยอดแล้วใช่หรือไม่?":"ยืนยันปฏิเสธรายการชำระนี้หรือไม่?";if(!confirm(msg))return;try{await request("/api/admin/operations",{method:"POST",body:JSON.stringify({action:"updatePayment",paymentId,state})});await load();$("message").textContent=state==="PAID"?"ยืนยันรับเงินจริงแล้ว":"ปฏิเสธรายการชำระแล้ว"}catch(e){$("message").textContent=e.message;$("message").className="message error"}}
 $("month").addEventListener("change",render);$("refresh").onclick=load;load();
 </script></body></html>
