@@ -171,7 +171,7 @@ function adminUpdatePayment(p) {
 
 function adminListPayments() {
   const sheet = getOperationalSheet_("Payments"), last = sheet.getLastRow();
-  const payments = last < 2 ? [] : sheet.getRange(2,1,last-1,10).getValues().slice(-300).reverse().map(r => ({
+  const payments = last < 2 ? [] : sheet.getRange(2,1,last-1,11).getValues().slice(-300).reverse().map(r => ({
     paymentId:String(r[0]), orderId:String(r[1]), subtotal:Number(r[2]),
     shippingFee:Number(r[3]), total:Number(r[4]), state:String(r[5]),
     slipFileId:String(r[6] || ""),
