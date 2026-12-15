@@ -31,7 +31,8 @@ function doPost(e) {
       case "adminListPayments": return adminListPayments();
       // Customer payment actions (CustomerPayments.gs)
       case "customerPaymentInfo": return customerPaymentInfo(payload);
-      case "customerSubmitSlip": return customerSubmitSlip(payload);\n      case "adminGetPaymentSlip": return adminGetPaymentSlip(payload);
+      case "customerSubmitSlip": return customerSubmitSlip(payload);
+      case "adminGetPaymentSlip": return adminGetPaymentSlip(payload);
       // FinanceExtensions.gs actions
       case "adminListExpenses": return adminListExpenses();
       case "adminSaveExpense": return adminSaveExpense(payload);
