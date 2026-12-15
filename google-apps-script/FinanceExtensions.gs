@@ -6,8 +6,10 @@ const RH_FINANCE_HEADERS = ["expenseId","date","category","description","amount"
 function getFinanceSheet_() {
   const ss = getSheet().getParent();
   let sh = ss.getSheetByName("Expenses");
-  if (!sh) {
-    sh = ss.insertSheet("Expenses");
+  if (!sh) sh = ss.insertSheet("Expenses");
+
+  // Initialize headers for both newly created and pre-existing empty sheets.
+  if (sh.getLastRow() === 0) {
     sh.appendRow(RH_FINANCE_HEADERS);
     sh.setFrozenRows(1);
   } else {
