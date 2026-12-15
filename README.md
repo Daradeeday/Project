@@ -80,3 +80,28 @@ The Vercel route `/api/admin/operations` requires the signed owner session and s
 **Not yet customer-payment complete:** PromptPay QR payload generation/display, customer slip upload to private Drive storage, customer slip-submission endpoint, and customer-facing payment status are not included. Inventory persistence is implemented at the ingredient/stock-movement level; recipe authoring, production batches, and automatic ingredient consumption are not yet included. Do not accept real customer payments or rely on this branch for production inventory until those parts and end-to-end tests are complete.
 
 The current branch's GitHub Actions test workflow has reported failures in recent runs; a completed green run is still required before release. The production Apps Script and Vercel deployment have not been changed by these branch commits.
+
+## Customer payment flow (feature branch; not production-enabled)
+
+The feature branch adds:
+- `payment.html` and `api/payments.js`: customer lookup by order ID + order phone, dynamic PromptPay QR, optional bank transfer details, and slip submission.
+- `google-apps-script/CustomerPayments.gs`: server-side order/phone verification, 12-hour expiry enforcement, and private Drive slip storage.
+- `api/admin/payment-slip.js`: owner-session-only slip viewing; `adminGetPaymentSlip` is available through the Apps Script API.
+- Payment expiry is stored in a new `expiresAt` column appended to the existing Payments tab. Existing columns and rows are preserved; legacy records with no expiry remain unchanged.
+
+### Required Preview configuration
+Vercel Preview Environment Variables:
+- `PROMPTPAY_ID`: the shop's 10-digit PromptPay mobile number. Keep server-side only.
+- `BANK_NAME`, `BANK_ACCOUNT_NAME`, `BANK_ACCOUNT_NUMBER`: optional; bank transfer is displayed only when all three are set.
+- Existing `GOOGLE_APPS_SCRIPT_URL`, `ORDER_API_KEY`, `ADMIN_SESSION_SECRET` are still required.
+
+Apps Script test project:
+1. Use a copy of the production spreadsheet and a separate test Apps Script deployment.
+2. Add `CustomerPayments.gs` alongside `OperationalSheets.gs` and the matching integrated reference `ProductionCode.gs`. Do not paste the reference over the live hardened project.
+3. Create a private Drive folder for payment slips. Set Script Properties `PAYMENT_SLIP_FOLDER_ID` to that folder ID. Do not enable link sharing.
+4. Deploy the test Web App and configure its URL and a dedicated test API key in Vercel Preview.
+5. Add the Preview-only payment variables above. Do not add the PromptPay ID to repository source code.
+
+Customer uploads are limited to JPEG, PNG, and PDF. The API checks the declared type and Apps Script checks the file signature before storing it in private Drive. The file ID is never sent to the customer. Only the owner session can retrieve the slip. A submitted slip remains `SLIP_SUBMITTED`; it is never automatically marked `PAID`.
+
+**Release blockers:** The live Apps Script deployment is not modified by these Git commits. Do not enable real customer payments until the matching Apps Script actions are installed in a test project, Preview secrets and private Drive folder are configured, slip review is verified, and end-to-end tests pass. The existing finance dashboard has manual PAID/REJECTED controls; always inspect the uploaded slip and confirm funds in the bank before choosing PAID.
