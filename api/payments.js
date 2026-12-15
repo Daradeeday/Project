@@ -48,7 +48,7 @@ function normalizePhone(v) {
   return n;
 }
 
-module.exports = async (req, res) => {
+module.exports._test = { crc16, promptPayPayload };\n\nmodule.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store, private");
   try {
     if (req.method === "GET") {
@@ -82,7 +82,7 @@ module.exports = async (req, res) => {
       if (!validOrderId(orderId) || !/^0[0-9]{9}$/.test(phone))
         return res.status(400).json({ error: "ข้อมูลคำสั่งซื้อไม่ถูกต้อง" });
       if (!["image/jpeg", "image/png", "application/pdf"].includes(mimeType) ||
-          !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length > 5 * 1024 * 1024)
+          !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length > 4 * 1024 * 1024)
         return res.status(400).json({ error: "รองรับไฟล์ JPG, PNG หรือ PDF ขนาดไม่เกิน 3.5 MB" });
       const result = await callSheet({ action: "customerSubmitSlip", orderId, phone, mimeType, fileName, base64 });
       if (!result.ok) return res.status(400).json({ error: result.error || "ส่งหลักฐานไม่สำเร็จ" });
