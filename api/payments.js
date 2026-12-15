@@ -36,8 +36,11 @@ function promptPayPayload(phone, amount) {
   const account = tlv("29", merchant);
   const body = tlv("00", "01") + tlv("01", "12") + account +
     tlv("52", "0000") + tlv("53", "764") + tlv("54", Number(amount).toFixed(2)) +
-    tlv("58", "TH") + tlv("63", "04");
-  return body + crc16(body);
+    tlv("58", "TH");
+  // EMVCo CRC field is the literal ID + length ("6304"), followed by CRC16.
+  // "630204" would incorrectly encode a two-character value instead of the CRC placeholder.
+  const checksumInput = body + "6304";
+  return checksumInput + crc16(checksumInput);
 }
 function validOrderId(v) { return /^RH-[0-9]{8}-[A-F0-9]{8}$/.test(v); }
 function normalizePhone(v) {
