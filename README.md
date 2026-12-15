@@ -25,7 +25,7 @@ To enable owner order management in a test deployment:
 1. Create a bot with `@BotFather` and keep its token private.
 2. Open the new bot's chat as the owner and press **Start**.
 3. Find the owner's numeric Telegram ID using `@userinfobot`; use that ID as `TELEGRAM_CHAT_ID`.
-4. Add both variables above in Vercel → Project Settings → Environment Variables for Preview and Production.
+4. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in Vercel → Project Settings → Environment Variables for Preview and Production. To notify a second shop owner, have them open the same bot, press Start, send it a message, then add their numeric chat ID as `TELEGRAM_CHAT_ID_2` in the same environments. Keep the bot token private.
 5. Redeploy. After an order is successfully saved to Google Sheets, the API sends a Telegram message. If Telegram is unavailable, the saved order still succeeds.
 6. Never paste the bot token into GitHub, the website, or a public chat. If exposed, revoke it with BotFather and issue a new token.
 
