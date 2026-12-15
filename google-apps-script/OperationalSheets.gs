@@ -133,7 +133,7 @@ function adminCreatePayment(p) {
       }
     }
     const now = new Date(), paymentId = "PAY-" + Utilities.getUuid().toUpperCase();
-    const expiresAt = new Date(now.getTime() + 12 * 60 * 60 * 1000);\n    payments.getRange(1, payments.getLastColumn() + 1).setValue("expiresAt");\n    payments.appendRow([paymentId,orderId,subtotal,shippingFee,total,"PENDING_PAYMENT","",now,now,"",expiresAt]);
+    const expiresAt = new Date(now.getTime() + 12 * 60 * 60 * 1000);\n    const paymentHeaders = payments.getRange(1, 1, 1, payments.getLastColumn()).getValues()[0].map(v => String(v).trim());\n    if (paymentHeaders.indexOf("expiresAt") === -1) payments.getRange(1, payments.getLastColumn() + 1).setValue("expiresAt");\n    payments.appendRow([paymentId,orderId,subtotal,shippingFee,total,"PENDING_PAYMENT","",now,now,"",expiresAt]);
     return json({ok:true,payment:{paymentId,orderId,subtotal,shippingFee,total,state:"PENDING_PAYMENT"}});
   } finally { lock.releaseLock(); }
 }
