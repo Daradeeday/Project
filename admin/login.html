@@ -15,10 +15,28 @@ label{display:block;font-weight:700;margin:22px 0 8px}input{width:100%;padding:1
 button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--brown);color:#fff;font:inherit;font-weight:800;cursor:pointer}
 button:disabled{opacity:.65;cursor:wait}.message{min-height:24px;color:#a33;text-align:center;font-size:14px;margin-top:12px}
 </style>
-</head>
-<body>
+<style id="rinda-shared-ui">
+:root{--rinda-forest:#34483d;--rinda-sage:#789078;--rinda-cream:#f3f4ef;--rinda-paper:#fffefa;--rinda-line:#dfe5dc;--rinda-ink:#2d3931}
+body{background:var(--rinda-cream)!important;color:var(--rinda-ink)}
+.rinda-loader{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:22px;background:#24362dcc;backdrop-filter:blur(5px);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
+.rinda-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.rinda-loader-card{width:min(100%,300px);padding:28px 24px 24px;text-align:center;background:var(--rinda-paper);border:1px solid var(--rinda-line);border-radius:22px;box-shadow:0 22px 70px #17251d40}
+.rinda-cookie{display:inline-grid;place-items:center;width:76px;height:76px;margin-bottom:12px;border-radius:24px;background:#e8ede6;font-size:43px;animation:rinda-cookie-bounce 1.15s ease-in-out infinite}
+.rinda-loader-title{font-weight:800;font-size:18px;color:var(--rinda-forest)}
+.rinda-loader-sub{font-size:13px;color:#788178;margin-top:5px}
+.rinda-loader-hearts{margin-top:12px;color:#bd7774;letter-spacing:5px;animation:rinda-heart-pulse 1.3s ease-in-out infinite}
+.rinda-toast-stack{position:fixed;z-index:10000;right:18px;top:18px;display:grid;gap:10px;width:min(360px,calc(100vw - 28px));pointer-events:none}
+.rinda-toast{display:flex;align-items:flex-start;gap:11px;padding:14px 16px;background:#fffefa;color:#34483d;border:1px solid #dfe5dc;border-left:4px solid #789078;border-radius:13px;box-shadow:0 12px 34px #24362d20;font-size:14px;line-height:1.5;animation:rinda-toast-in .28s ease both}
+.rinda-toast.error{border-left-color:#bd7774}.rinda-toast-icon{font-size:19px;line-height:1.2}.rinda-toast strong{display:block;font-size:14px}.rinda-toast span{display:block;color:#788178}
+@keyframes rinda-cookie-bounce{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-8px) rotate(5deg)}}
+@keyframes rinda-heart-pulse{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.12);opacity:1}}
+@keyframes rinda-toast-in{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:560px){.rinda-toast-stack{top:10px;right:10px;width:calc(100vw - 20px)}.rinda-loader-card{border-radius:18px}}
+@media(prefers-reduced-motion:reduce){.rinda-cookie,.rinda-loader-hearts,.rinda-toast{animation:none!important;transition:none!important}}
+</style></head>
+<body><div class="rinda-loader" id="rindaLoader" role="status" aria-live="polite"><div class="rinda-loader-card"><div class="rinda-cookie">🍪</div><div class="rinda-loader-title">RINDA HOMEMADE</div><div class="rinda-loader-sub" id="rindaLoaderMessage">กำลังเตรียมความอร่อยให้คุณ…</div><div class="rinda-loader-hearts">♥ ♥ ♥</div></div></div><div class="rinda-toast-stack" id="rindaToastStack" aria-live="polite" aria-atomic="false"></div>
 <main>
-<div class="logo">🍪 🧈</div>
+<div class="logo">🍪 ♥</div>
 <h1>RINDA HOMEMADE</h1>
 <p>ระบบสำหรับเจ้าของร้านเท่านั้น</p>
 <form id="login">
@@ -44,5 +62,16 @@ form.addEventListener("submit",async event=>{
   finally{button.disabled=false;button.textContent="เข้าสู่ระบบ"}
 });
 </script>
-</body>
+<script id="rinda-shared-behavior">
+(()=>{const loader=document.getElementById("rindaLoader"),stack=document.getElementById("rindaToastStack");let active=0,hideTimer=null,toastTimer=null;
+function showLoader(message){if(!loader)return;const t=document.getElementById("rindaLoaderMessage");if(t&&message)t.textContent=message;loader.classList.remove("is-hidden")}
+function hideLoader(){if(loader)loader.classList.add("is-hidden")}
+function toast(message,type="success",title){if(!stack)return;const item=document.createElement("div");item.className="rinda-toast "+(type==="error"?"error":"");item.innerHTML='<div class="rinda-toast-icon">'+(type==="error"?'♡':'♥')+'</div><div><strong></strong><span></span></div>';item.querySelector("strong").textContent=title||(type==="error"?"เกิดข้อผิดพลาด":"เรียบร้อยแล้ว");item.querySelector("span").textContent=String(message||"");stack.appendChild(item);setTimeout(()=>{item.style.opacity="0";item.style.transform="translateY(-8px)";setTimeout(()=>item.remove(),260)},3800)}
+window.RindaUI={loading:showLoader,hide:hideLoader,toast};
+const nativeAlert=window.alert.bind(window);window.alert=(message)=>toast(message,"error","แจ้งเตือน");
+const nativeFetch=window.fetch.bind(window);window.fetch=async(...args)=>{active++;clearTimeout(hideTimer);showLoader("กำลังเชื่อมต่อข้อมูล…");try{const response=await nativeFetch(...args);const method=String(args[1]?.method||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD"&&response.ok)toast("ระบบบันทึกข้อมูลเรียบร้อยแล้ว","success");else if(method!=="GET"&&method!=="HEAD"&&!response.ok)toast("ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบแล้วลองอีกครั้ง","error");return response}catch(error){toast(error?.message||"ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่","error");throw error}finally{active=Math.max(0,active-1);if(active===0)hideTimer=setTimeout(hideLoader,220)}};
+if(document.readyState==="complete")setTimeout(hideLoader,500);else window.addEventListener("load",()=>setTimeout(hideLoader,350),{once:true});
+setTimeout(()=>{if(active===0)hideLoader()},3500);
+})();
+</script></body>
 </html>
