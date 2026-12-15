@@ -40,8 +40,8 @@ function render(){
  const activeByOrder=new Map(data.payments.filter(p=>["PENDING_PAYMENT","SLIP_SUBMITTED","PAID"].includes(p.state)).map(p=>[p.orderId,p]));
  const eligible=data.orders.filter(o=>o.shippingFee!==null&&o.shippingFee!==undefined&&o.shippingFee!=="");
  const rows=eligible.map(o=>{const p=activeByOrder.get(o.orderId);const total=Number(o.subtotal||0)+Number(o.shippingFee||0);let action="";
- if(!p) action="<button type='button' onclick='createPayment("+JSON.stringify(o.orderId)+")'>สร้างรายการชำระ</button>";
- else if(p.state==="PENDING_PAYMENT"||p.state==="SLIP_SUBMITTED") action="<button type='button' onclick='updatePayment("+JSON.stringify(p.paymentId)+",\'PAID\')'>ยืนยันรับเงินจริง</button> <button class='secondary' type='button' onclick='updatePayment("+JSON.stringify(p.paymentId)+",\'REJECTED\')'>ปฏิเสธ</button>";
+ if(!p) action="<button type='button' data-create-order='"+esc(o.orderId)+"'>สร้างรายการชำระ</button>";
+ else if(p.state==="PENDING_PAYMENT"||p.state==="SLIP_SUBMITTED") action="<button type='button' data-payment-id='"+esc(p.paymentId)+"' data-next-state='PAID'>ยืนยันรับเงินจริง</button> <button class='secondary' type='button' data-payment-id='"+esc(p.paymentId)+"' data-next-state='REJECTED'>ปฏิเสธ</button>";
  else action="<span class='tag'>"+(p.state==="PAID"?"รับเงินแล้ว":esc(p.state))+"</span>";
  return "<tr><td>"+esc(o.orderId)+"</td><td>"+money(p?p.total:total)+"</td><td>"+esc(p?p.state:"ยังไม่มีรายการ")+"</td><td>"+action+"</td></tr>";
  });
@@ -51,5 +51,6 @@ async function load(){ $("message").textContent="กำลังโหลดข�
 $("expenseForm").addEventListener("submit",async e=>{e.preventDefault();$("save").disabled=true;$("message").textContent="กำลังบันทึก…";try{await request("/api/admin/finance",{method:"POST",body:JSON.stringify({action:"saveExpense",date:$("expenseDate").value,category:$("category").value,amount:Number($("amount").value),description:$("description").value.trim()})});$("amount").value="";$("description").value="";await load();$("message").textContent="บันทึกค่าใช้จ่ายแล้ว"}catch(err){$("message").textContent=err.message;$("message").className="message error"}finally{$("save").disabled=false}});
 async function createPayment(orderId){if(!confirm("สร้างรายการเรียกเก็บเงินสำหรับ "+orderId+" หรือไม่?"))return;try{await request("/api/admin/operations",{method:"POST",body:JSON.stringify({action:"createPayment",orderId})});await load();$("message").textContent="สร้างรายการชำระแล้ว"}catch(e){$("message").textContent=e.message;$("message").className="message error"}}
 async function updatePayment(paymentId,state){const msg=state==="PAID"?"ยืนยันว่าได้รับเงินจริงและตรวจสอบยอดแล้วใช่หรือไม่?":"ยืนยันปฏิเสธรายการชำระนี้หรือไม่?";if(!confirm(msg))return;try{await request("/api/admin/operations",{method:"POST",body:JSON.stringify({action:"updatePayment",paymentId,state})});await load();$("message").textContent=state==="PAID"?"ยืนยันรับเงินจริงแล้ว":"ปฏิเสธรายการชำระแล้ว"}catch(e){$("message").textContent=e.message;$("message").className="message error"}}
+$("managePaymentRows").addEventListener("click",e=>{const create=e.target.closest("[data-create-order]");if(create){createPayment(create.dataset.createOrder);return}const update=e.target.closest("[data-payment-id]");if(update)updatePayment(update.dataset.paymentId,update.dataset.nextState)});
 $("month").addEventListener("change",render);$("refresh").onclick=load;load();
 </script></body></html>
