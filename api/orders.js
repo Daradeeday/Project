@@ -1,7 +1,7 @@
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const API_KEY = process.env.ORDER_API_KEY;
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+const TELEGRAM_CHAT_IDS = [...new Set([process.env.TELEGRAM_CHAT_ID, process.env.TELEGRAM_CHAT_ID_2].map((id) => String(id || "").trim()).filter(Boolean))];
 const { validateOrder } = require("../lib/order-validation");
 
 async function callSheet(payload) {
@@ -16,7 +16,7 @@ async function callSheet(payload) {
 }
 
 async function notifyTelegram(order) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return { sent: false };
+  if (!TELEGRAM_BOT_TOKEN || TELEGRAM_CHAT_IDS.length === 0) return { sent: false };
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"]/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
   }[ch]));
@@ -37,14 +37,21 @@ async function notifyTelegram(order) {
   ].join("\n");
 
   try {
-    const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: message, parse_mode: "HTML" })
-    });
-    if (!response.ok) return { sent: false };
-    const result = await response.json();
-    return { sent: Boolean(result.ok) };
+    const results = await Promise.all(TELEGRAM_CHAT_IDS.map(async (chatId) => {
+      try {
+        const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: message, parse_mode: "HTML" })
+        });
+        if (!response.ok) return false;
+        const result = await response.json();
+        return Boolean(result.ok);
+      } catch {
+        return false;
+      }
+    }));
+    return { sent: results.length > 0 && results.every(Boolean), recipients: results.length };
   } catch {
     return { sent: false };
   }
