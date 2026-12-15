@@ -22,11 +22,16 @@ function doPost(e) {
       case "track": return handleTrack(payload);
       case "adminListOrders": return handleAdminListOrders();
       case "adminUpdateOrder": return handleAdminUpdateOrder(payload);
-      case "adminListInventory": return handleAdminListInventory();
-      case "adminSaveIngredient": return handleAdminSaveIngredient(payload);
-      case "adminRecordStockMovement": return handleAdminRecordStockMovement(payload);
-      case "adminCreatePayment": return handleAdminCreatePayment(payload);
-      case "adminUpdatePayment": return handleAdminUpdatePayment(payload);
+      // OperationalSheets.gs actions
+      case "adminListInventory": return adminListInventory();
+      case "adminSaveIngredient": return adminSaveIngredient(payload);
+      case "adminRecordStockMovement": return adminRecordStockMovement(payload);
+      case "adminCreatePayment": return adminCreatePayment(payload);
+      case "adminUpdatePayment": return adminUpdatePayment(payload);
+      case "adminListPayments": return adminListPayments();
+      // FinanceExtensions.gs actions
+      case "adminListExpenses": return adminListExpenses();
+      case "adminSaveExpense": return adminSaveExpense(payload);
       default: return json({ok:false,error:"Unknown action"});
     }
   } catch (error) {
@@ -34,11 +39,13 @@ function doPost(e) {
     return json({ok:false,error:"Server error"});
   }
 }
+
 function isAuthorized(providedKey) {
   const storedKey = PropertiesService.getScriptProperties().getProperty("ORDER_API_KEY");
   if (!storedKey || typeof providedKey !== "string") return false;
   return providedKey === storedKey;
 }
+
 function handleCreate(p) {
   const name=cleanText(p.name,CONFIG.MAX_NAME_LENGTH), phone=normalizePhone(p.phone);
   const address=cleanText(p.address,CONFIG.MAX_ADDRESS_LENGTH), area=cleanText(p.area,CONFIG.MAX_AREA_LENGTH);
@@ -56,6 +63,7 @@ function handleCreate(p) {
     return json({ok:true,orderId});
   } finally { lock.releaseLock(); }
 }
+
 function handleTrack(p) {
   const targetId=String(p.orderId||"").trim().toUpperCase(), targetPhone=normalizePhone(p.phone);
   if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(targetId)||!/^0[0-9]{9}$/.test(targetPhone)) return json({ok:false});
@@ -70,6 +78,7 @@ function handleTrack(p) {
   }
   return json({ok:false});
 }
+
 function handleAdminListOrders() {
   const sheet=getSheet(), lastRow=sheet.getLastRow();
   if (lastRow<2) return json({ok:true,orders:[]});
@@ -86,6 +95,7 @@ function handleAdminListOrders() {
   });
   return json({ok:true,orders});
 }
+
 function handleAdminUpdateOrder(p) {
   const orderId=String(p.orderId||"").trim().toUpperCase();
   if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)) return json({ok:false,error:"Invalid order ID"});
@@ -107,6 +117,7 @@ function handleAdminUpdateOrder(p) {
     return json({ok:true});
   } finally { lock.releaseLock(); }
 }
+
 function getSheet() {
   const sheetId=PropertiesService.getScriptProperties().getProperty("SHEET_ID");
   if(!sheetId) throw new Error("SHEET_ID script property is not configured");
@@ -120,6 +131,7 @@ function getSheet() {
   }
   return sheet;
 }
+
 function normalizePhone(value) {
   let digits=String(value??"").replace(/\D/g,"");
   if(digits.startsWith("66")&&digits.length===11) digits="0"+digits.slice(2);
