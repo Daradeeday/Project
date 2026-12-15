@@ -43,7 +43,7 @@ function render(){
  if(!p) action="<button type='button' data-create-order='"+esc(o.orderId)+"'>สร้างรายการชำระ</button>";
  else if(p.state==="PENDING_PAYMENT"||p.state==="SLIP_SUBMITTED") action="<button type='button' data-payment-id='"+esc(p.paymentId)+"' data-next-state='PAID'>ยืนยันรับเงินจริง</button> <button class='secondary' type='button' data-payment-id='"+esc(p.paymentId)+"' data-next-state='REJECTED'>ปฏิเสธ</button>";
  else action="<span class='tag'>"+(p.state==="PAID"?"รับเงินแล้ว":esc(p.state))+"</span>";
- return "<tr><td>"+esc(o.orderId)+"</td><td>"+money(p?p.total:total)+"</td><td>"+esc(p?p.state:"ยังไม่มีรายการ")+"</td><td>"+action+"</td></tr>";
+ if(p&&p.state==="SLIP_SUBMITTED") action="<a target=\"_blank\" rel=\"noopener\" href=\"/api/admin/payment-slip?id="+encodeURIComponent(p.paymentId)+"\">เปิดดูสลิป</a> "+action;\n return "<tr><td>"+esc(o.orderId)+"</td><td>"+money(p?p.total:total)+"</td><td>"+esc(p?p.state:"ยังไม่มีรายการ")+"</td><td>"+action+"</td></tr>";
  });
  $("managePaymentRows").innerHTML=rows.length?rows.join(""):'<tr><td colspan="4" class="empty">ยังไม่มีออเดอร์ที่กำหนดค่าส่งแล้ว</td></tr>';
 }
