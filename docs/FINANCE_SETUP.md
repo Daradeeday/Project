@@ -1,53 +1,68 @@
-# ติดตั้ง Finance module ใน Google Apps Script
+# ติดตั้ง Finance module ใน Google Apps Script (อ้างอิง Code.gs ที่ใช้งานจริง)
 
-## ก่อนเริ่ม
+## ผลตรวจ Code.gs ที่ส่งมา
 
-ไฟล์ส่วนขยายนี้ต้องติดตั้งใน **Apps Script project เดิมที่ Vercel ใช้งานอยู่** เพื่อให้ใช้ Google Sheets ชุดเดิมและ Web App URL เดิมได้ อย่าวางทับ Code.gs หรือสร้าง deployment ใหม่แยกจากระบบร้านโดยไม่ตั้งใจ
+ไฟล์ Code.gs ปัจจุบันใช้ `CONFIG.SHEET_ID` แบบกำหนดค่าไว้ในโค้ด และ `getSheet()` คืนค่าเป็นแท็บ Orders (Sheet) ไม่ใช่ Spreadsheet ทั้งหมด ดังนั้น:
+- `OperationalSheets.gs` และ `FinanceExtensions.gs` ใช้ `getSheet().getParent()` ได้ตรงกับโครงสร้างนี้
+- มี helper ที่ส่วนขยายต้องใช้ครบแล้ว: `getSheet()`, `json()`, `cleanText()`, `safeCellText()`
+- มี `HEADERS` ของ Orders ตรงกับโครงสร้างที่ทั้งสองส่วนขยายใช้งาน
+- Code.gs ปัจจุบันยังไม่มี routing สำหรับ Payments/Expenses
 
-ไฟล์ที่เกี่ยวข้อง:
-- `OperationalSheets.gs` — ตารางวัตถุดิบ การเคลื่อนไหวสต็อก และ Payments
-- `FinanceExtensions.gs` — ตาราง Expenses และคำสั่งอ่าน/บันทึกรายจ่าย
-- `ProductionCode.gs` — reference build สำหรับตรวจสอบ routing; ไม่ใช่คำสั่งให้แทนที่ Code.gs ที่ใช้งานจริง
+**ห้ามแทนที่ Code.gs เดิมด้วย `ProductionCode.gs` ใน repository** เพราะ reference build นั้นใช้การตั้งค่า SHEET_ID แบบ Script Properties ซึ่งไม่ตรงกับ Code.gs ที่คุณส่งมา และการแทนที่อาจกระทบการเชื่อมต่อ Google Sheet จริง
 
-## เพิ่มไฟล์
+## ไฟล์ที่ต้องเพิ่ม
 
-1. เปิด Apps Script project ที่ผูกกับ `GOOGLE_APPS_SCRIPT_URL` ใน Vercel
-2. เพิ่มเนื้อหา `OperationalSheets.gs` เป็นไฟล์ .gs ใหม่ หากไฟล์ชุดเดียวกันยังไม่มีอยู่
-3. เพิ่มเนื้อหา `FinanceExtensions.gs` เป็นไฟล์ .gs ใหม่
-4. ตรวจสอบว่าโปรเจกต์เดิมมี helper ที่ส่วนขยายต้องใช้: `getSheet()`, `json()`, `cleanText()`, `safeCellText()` และมีค่าคงที่ `HEADERS` ที่ตรงกับแท็บ Orders
-5. ตรวจสอบ Script Properties ของโปรเจกต์เดิมว่ามี `ORDER_API_KEY` และ `SHEET_ID` ตามรูปแบบที่โค้ดเดิมใช้อยู่ ห้ามเปลี่ยนค่าโดยไม่ตรวจสอบการตั้งค่าของ Production
+ใน Apps Script project เดิมที่ใช้ URL อยู่ใน Vercel ให้เพิ่มไฟล์ใหม่ 2 ไฟล์:
+1. `OperationalSheets.gs` — สร้างตาราง Ingredients, StockMovements, Payments และฟังก์ชันจัดการ
+2. `FinanceExtensions.gs` — สร้างตาราง Expenses และฟังก์ชันจัดการรายจ่าย
+
+อย่าสร้าง `CONFIG`, `HEADERS`, `getSheet()`, `json()`, `cleanText()` หรือ `safeCellText()` ซ้ำ เพราะมีอยู่ใน Code.gs เดิมแล้ว
 
 ## เพิ่ม routing ใน doPost เดิม
 
-เพิ่ม cases ต่อไปนี้ใน switch ของ `doPost` โดยไม่ลบหรือเปลี่ยน routing เดิม:
+ใน `switch (payload.action)` ของ Code.gs เดิม เพิ่ม cases ต่อไปนี้ก่อน `default` โดยคง cases create, track, adminListOrders และ adminUpdateOrder ไว้ทั้งหมด:
 
 ```javascript
-case "adminListInventory": return adminListInventory();
-case "adminSaveIngredient": return adminSaveIngredient(payload);
-case "adminRecordStockMovement": return adminRecordStockMovement(payload);
-case "adminCreatePayment": return adminCreatePayment(payload);
-case "adminUpdatePayment": return adminUpdatePayment(payload);
-case "adminListPayments": return adminListPayments();
-case "adminListExpenses": return adminListExpenses();
-case "adminSaveExpense": return adminSaveExpense(payload);
+case "adminListInventory":
+  return adminListInventory();
+
+case "adminSaveIngredient":
+  return adminSaveIngredient(payload);
+
+case "adminRecordStockMovement":
+  return adminRecordStockMovement(payload);
+
+case "adminCreatePayment":
+  return adminCreatePayment(payload);
+
+case "adminUpdatePayment":
+  return adminUpdatePayment(payload);
+
+case "adminListPayments":
+  return adminListPayments();
+
+case "adminListExpenses":
+  return adminListExpenses();
+
+case "adminSaveExpense":
+  return adminSaveExpense(payload);
 ```
 
-ข้อควรระวัง: ใน reference build รุ่นก่อนหน้า routing ของ Inventory/Payments เรียกชื่อ handler ที่ไม่มีอยู่จริงใน `OperationalSheets.gs`; ให้ใช้ชื่อฟังก์ชันตามรายการด้านบน
-
-## Deploy อย่างปลอดภัย
+## การตั้งค่าและ Deploy
 
 1. สำรอง Apps Script project และ Google Sheet ก่อนแก้ไข
-2. ตรวจสอบว่าไม่มีฟังก์ชันชื่อซ้ำระหว่างไฟล์ .gs ทั้งหมด
-3. ทดสอบกับสำเนา Spreadsheet และ deployment สำหรับทดสอบก่อน
-4. เมื่อทดสอบผ่าน จึงเปิด Deploy > Manage deployments > Edit Web app > New version > Deploy ใน deployment เดิม โดยคง URL และสิทธิ์การเข้าถึงเดิม
-5. ตรวจสอบ Vercel ว่า `GOOGLE_APPS_SCRIPT_URL` และ `ORDER_API_KEY` ยังตรงกับ Apps Script
+2. เพิ่มไฟล์ .gs ใหม่ทั้งสองไฟล์ และเพิ่ม routing ตามด้านบน
+3. ตรวจสอบว่าไม่มีชื่อฟังก์ชันซ้ำในโปรเจกต์
+4. ทดสอบกับสำเนา Spreadsheet ก่อน ห้ามทดลองเขียนข้อมูลทดสอบลง Sheet จริง
+5. เมื่อผ่านการทดสอบ จึง Deploy > Manage deployments > Edit Web app > New version > Deploy ใน deployment เดิม โดยคง URL และสิทธิ์เดิม
+6. ไม่ต้องเปลี่ยน `CONFIG.SHEET_ID` หรือ Script Properties ของ Production Code.gs ที่ส่งมา
 
 ## หลักการรายรับ
 
-ระบบนับรายรับเฉพาะ Payments ที่ `state === "PAID"` และใช้ `verifiedAt` เป็นวันที่รับเงินจริงก่อน fallback ไป `updatedAt` หรือ `createdAt` รายการที่ยังรอชำระหรือส่งสลิปแต่ยังไม่ยืนยันจะไม่ถูกรวมเป็นรายรับ
+รายรับนับเฉพาะ Payments ที่ `state === "PAID"` และใช้ `verifiedAt` เป็นวันที่รับเงินจริงก่อน fallback ไป `updatedAt` หรือ `createdAt` รายการที่ยังรอชำระหรือส่งสลิปแต่ยังไม่ยืนยันจะไม่ถูกรวมเป็นรายรับ
 
-หากยังไม่มี payment records หรือ action `adminListPayments` ใน Apps Script ที่ใช้งานจริง หน้า Finance จะแจ้งข้อผิดพลาดแทนการแสดงตัวเลขศูนย์ที่ทำให้เข้าใจผิด
+ฟังก์ชัน `adminCreatePayment` สร้างรายการรอรับชำระหลังตั้งค่าส่งแล้ว และ `adminUpdatePayment` ใช้เปลี่ยนสถานะเป็น PAID เมื่อผู้ดูแลตรวจสอบแล้วเท่านั้น อย่างไรก็ตาม ต้องตรวจสอบว่าเว็บไซต์มีหน้าหรือ API สำหรับเรียกสอง action นี้อยู่จริงก่อนเปิดใช้รายงานรายรับ
 
 ## ขอบเขตตัวเลข
 
-ยอดคงเหลือรุ่นแรกหมายถึงยอดรับชำระที่ยืนยันแล้ว ลบค่าใช้จ่ายที่บันทึกในระบบ ยังไม่ใช่กำไรสุทธิทางบัญชีเต็มรูปแบบ เพราะต้นทุนวัตถุดิบ สินค้าคงเหลือ ของเสีย และต้นทุนการผลิตจะเชื่อมในเฟส Inventory & Production
+ยอดคงเหลือรุ่นแรกคือยอดรับชำระที่ยืนยันแล้ว ลบค่าใช้จ่ายที่บันทึกในระบบ ยังไม่ใช่กำไรสุทธิทางบัญชีเต็มรูปแบบ เพราะต้นทุนวัตถุดิบ สินค้าคงเหลือ ของเสีย และต้นทุนการผลิตจะเชื่อมในเฟส Inventory & Production
