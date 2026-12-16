@@ -5,7 +5,7 @@
  * Script Properties required: ORDER_API_KEY and SHEET_ID
  */
 const CONFIG = Object.freeze({
-  TAB_NAME: "Orders", UNIT_PRICE: 15, MAX_QUANTITY: 1000,
+  TAB_NAME: "Orders", UNIT_PRICE: 15, MAX_QUANTITY: 1000, DAILY_ORDER_LIMIT: 20,
   MAX_NAME_LENGTH: 120, MAX_ADDRESS_LENGTH: 500,
   MAX_AREA_LENGTH: 120, MAX_NOTE_LENGTH: 500
 });
@@ -19,6 +19,7 @@ function doPost(e) {
     if (!isAuthorized(payload.apiKey)) return json({ok:false,error:"Unauthorized"});
     switch (payload.action) {
       case "create": return handleCreate(payload);
+      case "dailyCapacity": return handleDailyCapacity();
       case "track": return handleTrack(payload);
       case "adminListOrders": return handleAdminListOrders();
       case "adminUpdateOrder": return handleAdminUpdateOrder(payload);
@@ -61,11 +62,23 @@ function handleCreate(p) {
   if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
   try {
     const sheet=getSheet(), now=new Date();
+    const today=Utilities.formatDate(now,Session.getScriptTimeZone(),"yyyy-MM-dd");
+    const rows=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,1).getValues():[];
+    const todayCount=rows.filter(function(row){const value=row[0];return value instanceof Date&&Utilities.formatDate(value,Session.getScriptTimeZone(),"yyyy-MM-dd")===today;}).length;
+    if(todayCount>=CONFIG.DAILY_ORDER_LIMIT) return json({ok:false,code:"DAILY_LIMIT",error:"วันนี้ร้านรับครบ 20 ออเดอร์แล้ว ขออภัยในความไม่สะดวก"});
     const orderId="RH-"+Utilities.formatDate(now,Session.getScriptTimeZone(),"yyyyMMdd")+"-"+Utilities.getUuid().slice(0,8).toUpperCase();
-    const subtotal=quantity*CONFIG.UNIT_PRICE;
+    const subtotal=Math.floor(quantity/7)*100+(quantity%7)*CONFIG.UNIT_PRICE;
     sheet.appendRow([now,orderId,safeCellText(name),safeCellText(phone),safeCellText(address),safeCellText(area),safeCellText(note),quantity,CONFIG.UNIT_PRICE,subtotal,"",ORDER_STATUSES[0],now]);
     return json({ok:true,orderId});
   } finally { lock.releaseLock(); }
+}
+
+function handleDailyCapacity() {
+  const sheet=getSheet(), now=new Date();
+  const today=Utilities.formatDate(now,Session.getScriptTimeZone(),"yyyy-MM-dd");
+  const rows=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,1).getValues():[];
+  const count=rows.filter(function(row){const value=row[0];return value instanceof Date&&Utilities.formatDate(value,Session.getScriptTimeZone(),"yyyy-MM-dd")===today;}).length;
+  return json({ok:true,count:count,limit:CONFIG.DAILY_ORDER_LIMIT});
 }
 
 function handleTrack(p) {
