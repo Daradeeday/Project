@@ -73,7 +73,17 @@ function customerSubmitSlip(p) {
         break;
       }
     }
-    if(target<0) return json({ok:false,error:"Payment state changed; refresh and try again"});
+    if (target < 0) return json({ok:false,error:"Payment state changed; refresh and try again"});
+    const expiryValue = sheet.getRange(target, 11).getValue();
+    if (expiryValue) {
+      const expiryDate = expiryValue instanceof Date ? expiryValue : new Date(expiryValue);
+      if (!isNaN(expiryDate.getTime()) && Date.now() >= expiryDate.getTime()) {
+        sheet.getRange(target, 6).setValue("EXPIRED");
+        sheet.getRange(target, 9).setValue(new Date());
+        SpreadsheetApp.flush();
+        return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
+      }
+    }
     const bytes=Utilities.base64Decode(encoded);
     const expected = mime === "image/jpeg" ? [0xFF,0xD8,0xFF] :
       mime === "image/png" ? [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A] :
