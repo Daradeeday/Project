@@ -73,9 +73,10 @@ module.exports = async (req, res) => {
         area: order.area,
         note: order.note,
         quantity: order.quantity,
-        unitPrice: 15
+        unitPrice: 15,
+        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15
       });
-      if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกคำสั่งซื้อไม่สำเร็จ" });
+      if (!result.ok) return res.status(result.code === "DAILY_LIMIT" ? 429 : 400).json({ error: result.error || "บันทึกคำสั่งซื้อไม่สำเร็จ", code: result.code });
 
       const notification = await notifyTelegram({
         orderId: result.orderId,
@@ -90,6 +91,12 @@ module.exports = async (req, res) => {
         orderId: result.orderId,
         notificationSent: notification.sent
       });
+    }
+
+    if (req.method === "GET" && String(req.query?.availability || "") === "1") {
+      const result = await callSheet({ action: "dailyCapacity" });
+      if (!result.ok) return res.status(503).json({ error: "ไม่สามารถตรวจสอบจำนวนคิววันนี้ได้" });
+      return res.status(200).json({ limit: 20, count: result.count, remaining: Math.max(0, 20 - Number(result.count || 0)), full: Number(result.count || 0) >= 20 });
     }
 
     if (req.method === "GET") {
