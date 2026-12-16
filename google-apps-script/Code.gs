@@ -1,40 +1,38 @@
-// RINDA HOMEMADE — Google Apps Script backend
-// Create a Google Sheet, copy its ID into SHEET_ID, then deploy as Web App.
-const SHEET_ID = "PASTE_GOOGLE_SHEET_ID_HERE";
-const API_KEY = "SET_THE_SAME_RANDOM_SECRET_AS_VERCEL_ORDER_API_KEY";
-const TAB_NAME = "Orders";
-const HEADERS = ["createdAt","orderId","name","phone","address","area","note","quantity","unitPrice","subtotal","shippingFee","status","updatedAt"];
+/** RINDA HOMEMADE — Single authenticated Apps Script API entry point.
+ * Required Script Properties: SHEET_ID, ORDER_API_KEY, PAYMENT_SLIP_FOLDER_ID.
+ * Keep this as the only doPost() in the project.
+ */
 function doPost(e) {
   try {
-    const p=JSON.parse(e.postData.contents||"{}");
-    if(p.apiKey!==API_KEY) return json({ok:false,error:"Unauthorized"});
-    const sh=getSheet();
-    if(p.action==="create") {
-      const id="RH-"+Utilities.formatDate(new Date(),Session.getScriptTimeZone(),"yyyyMMdd")+"-"+Utilities.getUuid().slice(0,4).toUpperCase();
-      const now=new Date(), qty=Number(p.quantity), price=15;
-      sh.appendRow([now,id,p.name,p.phone,p.address,p.area,p.note||"",qty,price,qty*price,"","ได้รับคำสั่งซื้อแล้ว",now]);
-      return json({ok:true,orderId:id});
+    if (!e || !e.postData || !e.postData.contents) return json({ok:false,error:"Invalid request"});
+    var payload = JSON.parse(e.postData.contents);
+    if (!isAuthorized(payload.apiKey)) return json({ok:false,error:"Unauthorized"});
+    switch (payload.action) {
+      case "create": return handleCreate(payload);
+      case "dailyCapacity": return handleDailyCapacity();
+      case "track": return handleTrack(payload);
+      case "adminListOrders": return handleAdminListOrders();
+      case "adminUpdateOrder": return handleAdminUpdateOrder(payload);
+      case "adminListInventory": return adminListInventory();
+      case "adminSaveIngredient": return adminSaveIngredient(payload);
+      case "adminRecordStockMovement": return adminRecordStockMovement(payload);
+      case "adminCreatePayment": return adminCreatePayment(payload);
+      case "adminUpdatePayment": return adminUpdatePayment(payload);
+      case "adminListPayments": return adminListPayments();
+      case "customerPaymentInfo": return customerPaymentInfo(payload);
+      case "customerSubmitSlip": return customerSubmitSlip(payload);
+      case "adminGetPaymentSlip": return adminGetPaymentSlip(payload);
+      case "adminListExpenses": return adminListExpenses();
+      case "adminSaveExpense": return adminSaveExpense(payload);
+      default: return json({ok:false,error:"Unknown action"});
     }
-    if(p.action==="track") {
-      const rows=sh.getDataRange().getValues();
-      for(let i=1;i<rows.length;i++) {
-        const r=rows[i];
-        if(String(r[1]).toLowerCase()===String(p.orderId).toLowerCase() && String(r[3])===String(p.phone)) {
-          return json({ok:true,order:{orderId:r[1],quantity:r[7],subtotal:r[9],shippingFee:r[10],status:r[11]}});
-        }
-      }
-      return json({ok:false});
-    }
-    return json({ok:false,error:"Unknown action"});
-  } catch(err) { return json({ok:false,error:"Server error"}); }
+  } catch (error) {
+    console.error("RINDA API error:", error && error.stack ? error.stack : error);
+    return json({ok:false,error:"Server error"});
+  }
 }
-function getSheet() {
-  const ss=SpreadsheetApp.openById(SHEET_ID);
-  let sh=ss.getSheetByName(TAB_NAME);
-  if(!sh) sh=ss.insertSheet(TAB_NAME);
-  if(sh.getLastRow()===0) { sh.appendRow(HEADERS); sh.setFrozenRows(1); }
-  return sh;
+
+function isAuthorized(providedKey) {
+  var storedKey = PropertiesService.getScriptProperties().getProperty("ORDER_API_KEY");
+  return !!storedKey && typeof providedKey === "string" && providedKey === storedKey;
 }
-function json(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
-// Owner workflow: edit status in column L and shippingFee in column K.
-// Allowed statuses: ได้รับคำสั่งซื้อแล้ว, กำลังเตรียมสินค้า, พร้อมจัดส่ง, กำลังจัดส่ง, จัดส่งสำเร็จ
