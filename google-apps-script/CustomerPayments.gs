@@ -14,7 +14,9 @@ function paymentSheetWithExpiry_() {
   return sheet;
 }
 function dateIso_(v) {
-  return v instanceof Date ? v.toISOString() : (v ? new Date(v).toISOString() : "");
+  if (!v) return "";
+  var d = v instanceof Date ? v : new Date(v);
+  return isNaN(d.getTime()) ? "" : d.toISOString();
 }
 function customerPaymentInfo(p) {
   const orderId = String(p.orderId || "").trim().toUpperCase();
@@ -47,12 +49,16 @@ function customerSubmitSlip(p) {
   const info = customerPaymentInfo({orderId:p.orderId,phone:p.phone});
   const parsed = JSON.parse(info.getContent());
   if (!parsed.ok) return json({ok:false,error:parsed.error||"ไม่พบรายการชำระเงิน"});
-  if (parsed.payment.state !== "PENDING_PAYMENT") return json({ok:false,error:"รายการนี้ไม่อยู่ในสถานะที่ส่งสลิปได้"});
-  if (parsed.payment.expiresAt && Date.now() >= new Date(parsed.payment.expiresAt).getTime()) return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
+  if (["PENDING_PAYMENT", "REJECTED"].indexOf(parsed.payment.state) === -1) {
+    return json({ok:false,error:"รายการนี้ไม่อยู่ในสถานะที่ส่งสลิปได้"});
+  }
+  if (parsed.payment.expiresAt && Date.now() >= new Date(parsed.payment.expiresAt).getTime()) {
+    return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
+  }
   const mime=String(p.mimeType||"");
   if (["image/jpeg","image/png","application/pdf"].indexOf(mime)===-1) return json({ok:false,error:"Unsupported file type"});
   const encoded=String(p.base64||"");
-  if (!encoded || encoded.length > 5*1024*1024) return json({ok:false,error:"File too large"});
+  if (!encoded || encoded.length > 4*1024*1024) return json({ok:false,error:"File too large"});
   const folderId=PropertiesService.getScriptProperties().getProperty("PAYMENT_SLIP_FOLDER_ID");
   if (!folderId) return json({ok:false,error:"Payment slip storage is not configured"});
   const lock=LockService.getScriptLock();
@@ -60,11 +66,31 @@ function customerSubmitSlip(p) {
   try {
     const sheet=paymentSheetWithExpiry_(), last=sheet.getLastRow(), rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
     let target=-1;
-    for(let i=rows.length-1;i>=0;i--) if(String(rows[i][1])===String(p.orderId) && String(rows[i][5])==="PENDING_PAYMENT"){target=i+2;break;}
-    if(target<0) return json({ok:false,error:"Payment state changed; refresh and try again"});
+    for(let i=rows.length-1;i>=0;i--) {
+      if (String(rows[i][1]) === String(p.orderId) &&
+          ["PENDING_PAYMENT", "REJECTED"].indexOf(String(rows[i][5])) !== -1) {
+        target = i + 2;
+        break;
+      }
+    }
+    if (target < 0) return json({ok:false,error:"Payment state changed; refresh and try again"});
+    const expiryValue = sheet.getRange(target, 11).getValue();
+    if (expiryValue) {
+      const expiryDate = expiryValue instanceof Date ? expiryValue : new Date(expiryValue);
+      if (!isNaN(expiryDate.getTime()) && Date.now() >= expiryDate.getTime()) {
+        sheet.getRange(target, 6).setValue("EXPIRED");
+        sheet.getRange(target, 9).setValue(new Date());
+        SpreadsheetApp.flush();
+        return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
+      }
+    }
     const bytes=Utilities.base64Decode(encoded);
-    const expected=mime==="image/jpeg"?[0xFF,0xD8,0xFF]:mime==="image/png"?[0x89,0x50,0x4E,0x47]:[0x25,0x50,0x44,0x46];
-    if(expected.some((b,i)=>bytes[i]!==b)) return json({ok:false,error:"File content does not match its type"});
+    const expected = mime === "image/jpeg" ? [0xFF,0xD8,0xFF] :
+      mime === "image/png" ? [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A] :
+      [0x25,0x50,0x44,0x46,0x2D];
+    if (bytes.length < expected.length || expected.some((b,i) => bytes[i] !== b)) {
+      return json({ok:false,error:"File content does not match its type"});
+    }
     const blob=Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
     const file=DriveApp.getFolderById(folderId).createFile(blob);
     file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);

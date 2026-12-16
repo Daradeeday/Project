@@ -12,39 +12,6 @@ const CONFIG = Object.freeze({
 const HEADERS = ["createdAt","orderId","name","phone","address","area","note","quantity","unitPrice","subtotal","shippingFee","status","updatedAt"];
 const ORDER_STATUSES = ["ได้รับคำสั่งซื้อแล้ว","กำลังเตรียมสินค้า","พร้อมจัดส่ง","กำลังจัดส่ง","จัดส่งสำเร็จ"];
 
-function doPost(e) {
-  try {
-    if (!e || !e.postData || !e.postData.contents) return json({ok:false,error:"Invalid request"});
-    const payload = JSON.parse(e.postData.contents);
-    if (!isAuthorized(payload.apiKey)) return json({ok:false,error:"Unauthorized"});
-    switch (payload.action) {
-      case "create": return handleCreate(payload);
-      case "dailyCapacity": return handleDailyCapacity();
-      case "track": return handleTrack(payload);
-      case "adminListOrders": return handleAdminListOrders();
-      case "adminUpdateOrder": return handleAdminUpdateOrder(payload);
-      // OperationalSheets.gs actions
-      case "adminListInventory": return adminListInventory();
-      case "adminSaveIngredient": return adminSaveIngredient(payload);
-      case "adminRecordStockMovement": return adminRecordStockMovement(payload);
-      case "adminCreatePayment": return adminCreatePayment(payload);
-      case "adminUpdatePayment": return adminUpdatePayment(payload);
-      case "adminListPayments": return adminListPayments();
-      // Customer payment actions (CustomerPayments.gs)
-      case "customerPaymentInfo": return customerPaymentInfo(payload);
-      case "customerSubmitSlip": return customerSubmitSlip(payload);
-      case "adminGetPaymentSlip": return adminGetPaymentSlip(payload);
-      // FinanceExtensions.gs actions
-      case "adminListExpenses": return adminListExpenses();
-      case "adminSaveExpense": return adminSaveExpense(payload);
-      default: return json({ok:false,error:"Unknown action"});
-    }
-  } catch (error) {
-    console.error("API error:", error);
-    return json({ok:false,error:"Server error"});
-  }
-}
-
 function isAuthorized(providedKey) {
   const storedKey = PropertiesService.getScriptProperties().getProperty("ORDER_API_KEY");
   if (!storedKey || typeof providedKey !== "string") return false;
@@ -94,45 +61,6 @@ function handleTrack(p) {
     }
   }
   return json({ok:false});
-}
-
-function handleAdminListOrders() {
-  const sheet=getSheet(), lastRow=sheet.getLastRow();
-  if (lastRow<2) return json({ok:true,orders:[]});
-  const rows=sheet.getRange(2,1,lastRow-1,HEADERS.length).getValues();
-  const orders=rows.slice(-500).reverse().map(function(row) {
-    return {
-      createdAt:row[0] instanceof Date?row[0].toISOString():String(row[0]||""),
-      orderId:String(row[1]||""),name:String(row[2]||""),phone:String(row[3]||""),
-      address:String(row[4]||""),area:String(row[5]||""),note:String(row[6]||""),
-      quantity:Number(row[7]||0),unitPrice:Number(row[8]||CONFIG.UNIT_PRICE),
-      subtotal:Number(row[9]||0),shippingFee:row[10]===""?null:Number(row[10]),
-      status:String(row[11]||""),updatedAt:row[12] instanceof Date?row[12].toISOString():String(row[12]||"")
-    };
-  });
-  return json({ok:true,orders});
-}
-
-function handleAdminUpdateOrder(p) {
-  const orderId=String(p.orderId||"").trim().toUpperCase();
-  if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)) return json({ok:false,error:"Invalid order ID"});
-  const hasShipping=Object.prototype.hasOwnProperty.call(p,"shippingFee"), hasStatus=Object.prototype.hasOwnProperty.call(p,"status");
-  if (!hasShipping&&!hasStatus) return json({ok:false,error:"No changes supplied"});
-  if (hasShipping&&(p.shippingFee === "" || p.shippingFee === null || p.shippingFee === undefined || !Number.isSafeInteger(Number(p.shippingFee))||Number(p.shippingFee)<0||Number(p.shippingFee)>100000)) return json({ok:false,error:"Invalid shipping fee"});
-  if (hasStatus&&ORDER_STATUSES.indexOf(String(p.status))===-1) return json({ok:false,error:"Invalid status"});
-  const lock=LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
-  try {
-    const sheet=getSheet(), lastRow=sheet.getLastRow();
-    if (lastRow<2) return json({ok:false,error:"Order not found"});
-    const ids=sheet.getRange(2,2,lastRow-1,1).getValues(); let target=-1;
-    for(let i=0;i<ids.length;i++) if(String(ids[i][0]||"").trim().toUpperCase()===orderId){target=i+2;break;}
-    if(target===-1) return json({ok:false,error:"Order not found"});
-    if(hasShipping) sheet.getRange(target,11).setValue(Number(p.shippingFee));
-    if(hasStatus) sheet.getRange(target,12).setValue(String(p.status));
-    sheet.getRange(target,13).setValue(new Date()); SpreadsheetApp.flush();
-    return json({ok:true});
-  } finally { lock.releaseLock(); }
 }
 
 function getSheet() {
