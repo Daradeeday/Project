@@ -31,8 +31,3 @@ function doPost(e) {
     return json({ok:false,error:"Server error"});
   }
 }
-
-function isAuthorized(providedKey) {
-  var storedKey = PropertiesService.getScriptProperties().getProperty("ORDER_API_KEY");
-  return !!storedKey && typeof providedKey === "string" && providedKey === storedKey;
-}
