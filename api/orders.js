@@ -84,7 +84,7 @@ module.exports = async (req, res) => {
         phone: order.phone,
         area: order.area,
         quantity: order.quantity,
-        subtotal: order.subtotal
+        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15
       });
 
       return res.status(201).json({
