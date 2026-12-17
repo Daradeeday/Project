@@ -271,7 +271,7 @@ function customerSubmitSlip(p) {
     if(target<0) return json({ok:false,error:"Payment state changed; refresh and try again"});
     const bytes=Utilities.base64Decode(encoded);
     const expected=mime==="image/jpeg"?[0xFF,0xD8,0xFF]:mime==="image/png"?[0x89,0x50,0x4E,0x47]:[0x25,0x50,0x44,0x46];
-    if(expected.some((b,i)=>bytes[i]!==b)) return json({ok:false,error:"File content does not match its type"});
+    if(expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
     const blob=Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
     const file=DriveApp.getFolderById(folderId).createFile(blob);
     file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
