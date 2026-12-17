@@ -144,33 +144,43 @@ function adminCreatePayment(p) {
 function adminUpdatePayment(p) {
   const paymentId = String(p.paymentId || "").trim();
   const nextState = String(p.state || "");
-  if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId) || ["PAID","REJECTED","EXPIRED"].indexOf(nextState) === -1) {
-    return json({ok:false,error:"Invalid payment update"});
-  }
+  if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId) || ["PAID","REJECTED","EXPIRED"].indexOf(nextState) === -1) return json({ok:false,error:"Invalid payment update"});
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
   try {
-    const sheet = getOperationalSheet_("Payments"), last = sheet.getLastRow();
+    const paymentSheet = getOperationalSheet_("Payments"), last = paymentSheet.getLastRow();
     if (last < 2) return json({ok:false,error:"Payment not found"});
-    const rows = sheet.getRange(2,1,last-1,10).getValues();
-    let target=-1, current="";
-    for(let i=0;i<rows.length;i++) if(String(rows[i][0])===paymentId){target=i+2;current=String(rows[i][5]);break;}
+    const rows = paymentSheet.getRange(2,1,last-1,10).getValues();
+    let target=-1, current="", orderId="";
+    for(let i=0;i<rows.length;i++) if(String(rows[i][0])===paymentId) { target=i+2; current=String(rows[i][5]); orderId=String(rows[i][1]); break; }
     if(target===-1) return json({ok:false,error:"Payment not found"});
-    const transitions = {
-      PENDING_PAYMENT:["PAID","EXPIRED"],
-      SLIP_SUBMITTED:["PAID","REJECTED","EXPIRED"],
-      REJECTED:["EXPIRED"]
-    };
+    if(current==="PAID" && nextState==="PAID") return json({ok:true,state:"PAID",alreadyConfirmed:true,confirmedNow:false,orderId});
+    const transitions = { PENDING_PAYMENT:["PAID","EXPIRED"], SLIP_SUBMITTED:["PAID","REJECTED","EXPIRED"], REJECTED:["EXPIRED"] };
     if(!transitions[current] || transitions[current].indexOf(nextState)===-1) return json({ok:false,error:"Payment state transition not allowed"});
+
+    let orderName="", quantity=0, orderStatus="";
+    if(nextState==="PAID") {
+      const orders=getSheet(), orderLast=orders.getLastRow();
+      if(orderLast<2) return json({ok:false,error:"Order not found"});
+      const orderRows=orders.getRange(2,1,orderLast-1,HEADERS.length).getValues();
+      let orderTarget=-1, orderRow=null;
+      for(let i=0;i<orderRows.length;i++) if(String(orderRows[i][1]).trim().toUpperCase()===orderId) { orderTarget=i+2; orderRow=orderRows[i]; break; }
+      if(orderTarget<0) return json({ok:false,error:"Order not found"});
+      orderName=String(orderRow[2]||""); quantity=Number(orderRow[7]||0); orderStatus=String(orderRow[11]||"");
+      if(orderStatus==="ได้รับคำสั่งซื้อแล้ว") {
+        orderStatus="กำลังเตรียมสินค้า";
+        orders.getRange(orderTarget,12).setValue(orderStatus);
+        orders.getRange(orderTarget,13).setValue(new Date());
+      }
+    }
     const now=new Date();
-    sheet.getRange(target,6).setValue(nextState);
-    sheet.getRange(target,9).setValue(now);
-    if(nextState==="PAID") sheet.getRange(target,10).setValue(now);
+    paymentSheet.getRange(target,6).setValue(nextState);
+    paymentSheet.getRange(target,9).setValue(now);
+    if(nextState==="PAID") paymentSheet.getRange(target,10).setValue(now);
     SpreadsheetApp.flush();
-    return json({ok:true,state:nextState});
+    return json({ok:true,state:nextState,confirmedNow:nextState==="PAID",orderId,orderName,quantity,orderStatus,total:Number(rows[target-2][4]||0)});
   } finally { lock.releaseLock(); }
 }
-
 
 function adminListPayments() {
   const sheet = getOperationalSheet_("Payments"), last = sheet.getLastRow();
