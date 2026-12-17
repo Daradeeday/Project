@@ -1,4 +1,3 @@
-const { get } = require("@vercel/blob");
 const { verifySession, getCookie, isSameOrigin } = require("../../lib/admin-auth");
 
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
@@ -100,20 +99,27 @@ module.exports = async (req, res) => {
   try {
     const result = await callSheet(payload);
     if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกไม่สำเร็จ" });
-    if (body.action === "getPaymentSlip" && result.blobPathname) {
-      const blob = await get(result.blobPathname, { access: "private" });
-      if (!blob || blob.statusCode !== 200 || !blob.stream) {
-        return res.status(404).json({ error: "ไม่พบไฟล์สลิปในพื้นที่จัดเก็บ" });
+    if (body.action === "getPaymentSlip" && result.telegramFileId) {
+      const token = process.env.TELEGRAM_BOT_TOKEN;
+      if (!token) return res.status(503).json({ error: "ระบบยังไม่ได้ตั้งค่า Telegram" });
+      const metaResponse = await fetch("https://api.telegram.org/bot" + token + "/getFile?file_id=" + encodeURIComponent(result.telegramFileId));
+      const meta = await metaResponse.json();
+      if (!metaResponse.ok || !meta.ok || !meta.result?.file_path) {
+        return res.status(404).json({ error: "ไม่พบไฟล์สลิปใน Telegram" });
       }
-      const chunks = [];
-      for await (const chunk of blob.stream) chunks.push(Buffer.from(chunk));
-      const bytes = Buffer.concat(chunks);
+      const fileResponse = await fetch("https://api.telegram.org/file/bot" + token + "/" + meta.result.file_path);
+      if (!fileResponse.ok) return res.status(404).json({ error: "ดาวน์โหลดสลิปจาก Telegram ไม่สำเร็จ" });
+      const bytes = Buffer.from(await fileResponse.arrayBuffer());
       if (bytes.length > 3 * 1024 * 1024) return res.status(413).json({ error: "ไฟล์สลิปใหญ่เกินกำหนด" });
       return res.status(200).json({
         ok: true,
-        mimeType: result.mimeType || blob.blob.contentType || "application/octet-stream",
+        mimeType: result.mimeType || fileResponse.headers.get("content-type") || "application/octet-stream",
         base64: bytes.toString("base64")
       });
+    }
+    // Backward compatibility for slips uploaded before the Telegram migration.
+    if (body.action === "getPaymentSlip" && result.blobPathname) {
+      return res.status(410).json({ error: "สลิปเดิมอยู่ในพื้นที่จัดเก็บรุ่นก่อน กรุณาตรวจสอบรายการเดิม" });
     }
     return res.status(200).json(result);
   } catch {
