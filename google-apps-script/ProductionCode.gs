@@ -22,11 +22,12 @@ function doPost(e) {
       case "track": return handleTrack(payload);
       case "adminListOrders": return handleAdminListOrders();
       case "adminUpdateOrder": return handleAdminUpdateOrder(payload);
-      case "adminListInventory": return handleAdminListInventory();
-      case "adminSaveIngredient": return handleAdminSaveIngredient(payload);
-      case "adminRecordStockMovement": return handleAdminRecordStockMovement(payload);
-      case "adminCreatePayment": return handleAdminCreatePayment(payload);
-      case "adminUpdatePayment": return handleAdminUpdatePayment(payload);
+      case "adminListInventory": return adminListInventory();
+      case "adminSaveIngredient": return adminSaveIngredient(payload);
+      case "adminRecordStockMovement": return adminRecordStockMovement(payload);
+      case "adminCreatePayment": return adminCreatePayment(payload);
+      case "adminUpdatePayment": return adminUpdatePayment(payload);
+      case "adminListPayments": return adminListPayments();
       default: return json({ok:false,error:"Unknown action"});
     }
   } catch (error) {
