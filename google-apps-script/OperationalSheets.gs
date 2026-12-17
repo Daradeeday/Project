@@ -290,8 +290,10 @@ function customerSubmitSlip(p) {
     if (expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
     const blob = Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
 
-    stage = "DRIVE_FILE_CREATE";
+    stage = "DRIVE_FOLDER_ACCESS";
     const folder = DriveApp.getFolderById(folderId);
+
+    stage = "DRIVE_FILE_CREATE";
     createdFile = folder.createFile(blob);
 
     stage = "PAYMENT_ROW_SAVE";
@@ -311,7 +313,8 @@ function customerSubmitSlip(p) {
       PAYMENT_LOCK: "ระบบกำลังประมวลผลรายการอื่น กรุณาลองใหม่ (PAYMENT_LOCK_FAILED)",
       PAYMENT_ROW_LOOKUP: "อ่านข้อมูลรายการชำระเงินจากชีตไม่สำเร็จ (PAYMENT_SHEET_READ_FAILED)",
       FILE_DECODE: "อ่านไฟล์สลิปไม่สำเร็จ (SLIP_FILE_READ_FAILED)",
-      DRIVE_FILE_CREATE: "บันทึกไฟล์สลิปใน Google Drive ไม่สำเร็จ (SLIP_DRIVE_WRITE_FAILED)",
+      DRIVE_FOLDER_ACCESS: "เข้าถึงโฟลเดอร์เก็บสลิปใน Google Drive ไม่ได้ (SLIP_DRIVE_FOLDER_ACCESS_FAILED)",
+      DRIVE_FILE_CREATE: "สร้างไฟล์สลิปใน Google Drive ไม่สำเร็จ (SLIP_DRIVE_WRITE_FAILED)",
       PAYMENT_ROW_SAVE: "บันทึกสถานะสลิปลงชีตไม่สำเร็จ (PAYMENT_SHEET_SAVE_FAILED)"
     };
     return json({ok:false,error:messages[stage]||"ส่งสลิปไม่สำเร็จ (SLIP_SUBMIT_FAILED)"});
