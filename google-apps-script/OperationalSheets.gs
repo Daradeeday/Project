@@ -158,12 +158,12 @@ function adminUpdatePayment(p) {
     const transitions = { PENDING_PAYMENT:["PAID","EXPIRED"], SLIP_SUBMITTED:["PAID","REJECTED","EXPIRED"], REJECTED:["EXPIRED"] };
     if(!transitions[current] || transitions[current].indexOf(nextState)===-1) return json({ok:false,error:"Payment state transition not allowed"});
 
-    let orderName="", quantity=0, orderStatus="";
+    let orderName="", quantity=0, orderStatus="", orderRow=null;
     if(nextState==="PAID") {
       const orders=getSheet(), orderLast=orders.getLastRow();
       if(orderLast<2) return json({ok:false,error:"Order not found"});
       const orderRows=orders.getRange(2,1,orderLast-1,HEADERS.length).getValues();
-      let orderTarget=-1, orderRow=null;
+      let orderTarget=-1;
       for(let i=0;i<orderRows.length;i++) if(String(orderRows[i][1]).trim().toUpperCase()===orderId) { orderTarget=i+2; orderRow=orderRows[i]; break; }
       if(orderTarget<0) return json({ok:false,error:"Order not found"});
       orderName=String(orderRow[2]||""); quantity=Number(orderRow[7]||0); orderStatus=String(orderRow[11]||"");
