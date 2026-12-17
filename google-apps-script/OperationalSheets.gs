@@ -178,7 +178,7 @@ function adminUpdatePayment(p) {
     paymentSheet.getRange(target,9).setValue(now);
     if(nextState==="PAID") paymentSheet.getRange(target,10).setValue(now);
     SpreadsheetApp.flush();
-    return json({ok:true,state:nextState,confirmedNow:nextState==="PAID",orderId,orderName,quantity,orderStatus,total:Number(rows[target-2][4]||0)});
+    return json({ok:true,state:nextState,confirmedNow:nextState==="PAID",orderId,orderName,quantity,orderStatus,phone:String(orderRow && orderRow[3] || ""),area:String(orderRow && orderRow[5] || ""),subtotal:Number(orderRow && orderRow[9] || 0),shippingFee:Number(orderRow && orderRow[10] || 0),total:Number(rows[target-2][4]||0)});
   } finally { lock.releaseLock(); }
 }
 
