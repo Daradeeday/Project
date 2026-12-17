@@ -75,9 +75,7 @@ module.exports = async (req, res) => {
         note: order.note,
         quantity: order.quantity,
         unitPrice: 15,
-        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15,
-        shippingFee: result.shippingFee,
-        total: result.total
+        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15
       });
       if (!result.ok) return res.status(result.code === "DAILY_LIMIT" ? 429 : 400).json({ error: result.error || "บันทึกคำสั่งซื้อไม่สำเร็จ", code: result.code });
 
@@ -87,7 +85,9 @@ module.exports = async (req, res) => {
         phone: order.phone,
         area: order.area,
         quantity: order.quantity,
-        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15
+        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15,
+        shippingFee: result.shippingFee,
+        total: result.total
       });
 
       return res.status(201).json({
