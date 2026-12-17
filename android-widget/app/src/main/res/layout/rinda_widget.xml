@@ -5,10 +5,27 @@
         android:text="🍪 RINDA HOMEMADE" android:textColor="#34483D" android:textSize="16sp" android:textStyle="bold" />
     <TextView android:id="@+id/widget_summary" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="4dp" android:text="กำลังโหลดรายการ..." android:textColor="#806C5E" android:textSize="12sp" />
-    <TextView android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:layout_marginTop="10dp" android:text="รายการรอตรวจสอบจะแสดงที่นี่" android:textColor="#493326" android:textSize="13sp" />
-    <Button android:id="@+id/widget_confirm" android:layout_width="match_parent" android:layout_height="42dp"
-        android:layout_marginTop="8dp" android:text="ตรวจสอบและยืนยันรายการแรก" android:textAllCaps="false" />
+    <LinearLayout android:id="@+id/widget_item_1" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/widget_item_1_text" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:textColor="#493326" android:textSize="12sp" />
+        <Button android:id="@+id/widget_item_1_button" android:layout_width="wrap_content" android:layout_height="40dp"
+            android:text="ตรวจสอบ" android:textAllCaps="false" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_item_2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_item_2_text" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:textColor="#493326" android:textSize="12sp" />
+        <Button android:id="@+id/widget_item_2_button" android:layout_width="wrap_content" android:layout_height="40dp"
+            android:text="ตรวจสอบ" android:textAllCaps="false" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/widget_item_3" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_item_3_text" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:textColor="#493326" android:textSize="12sp" />
+        <Button android:id="@+id/widget_item_3_button" android:layout_width="wrap_content" android:layout_height="40dp"
+            android:text="ตรวจสอบ" android:textAllCaps="false" />
+    </LinearLayout>
     <Button android:id="@+id/widget_refresh" android:layout_width="match_parent" android:layout_height="40dp"
         android:layout_marginTop="4dp" android:text="รีเฟรชรายการ" android:textAllCaps="false" />
 </LinearLayout>
