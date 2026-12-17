@@ -46,6 +46,19 @@ internal object AdminApi {
         return payload
     }
 
+    fun slipBase64(cookie: String, paymentId: String): Pair<String, String> {
+        val connection = open("/api/admin/operations", "POST", cookie)
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.doOutput = true
+        val body = JSONObject().put("action", "getPaymentSlip").put("paymentId", paymentId).toString()
+        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val payload = readBody(connection, code)
+        connection.disconnect()
+        if (code !in 200..299) throw IllegalStateException(payload.optString("error", "เปิดสลิปไม่สำเร็จ"))
+        return payload.optString("mimeType") to payload.optString("base64")
+    }
+
     private fun open(path: String, method: String, cookie: String?): HttpURLConnection {
         return (URL(BASE + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
