@@ -22,7 +22,8 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
                 "${index + 1}. $order  •  ฿$total"
             }.joinToString("\n").ifBlank { "ไม่มีรายการที่รอตรวจสอบ" }
             val firstId = payments.firstOrNull()?.optString("paymentId")
-            RindaWidgetProvider.render(applicationContext, "รอตรวจสอบ ${payments.size} รายการ", rows, firstId)
+            RindaWidgetProvider.render(applicationContext, "รอตรวจสอบ ${payments.size} รายการ", rows, firstId,
+                payments.firstOrNull()?.optString("orderId"), payments.firstOrNull()?.optString("total"))
             Result.success()
         } catch (error: Exception) {
             RindaWidgetProvider.render(applicationContext, "โหลดข้อมูลไม่สำเร็จ · แตะรีเฟรช", "เปิดแอปเพื่อตรวจสอบการเชื่อมต่อ")
