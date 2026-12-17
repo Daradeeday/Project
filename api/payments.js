@@ -1,4 +1,5 @@
 const QRCode = require("qrcode");
+const { put, del } = require("@vercel/blob");
 
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const API_KEY = process.env.ORDER_API_KEY;
@@ -84,8 +85,48 @@ module.exports = async (req, res) => {
       if (!["image/jpeg", "image/png", "application/pdf"].includes(mimeType) ||
           !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length > 4 * 1024 * 1024)
         return res.status(400).json({ error: "รองรับไฟล์ JPG, PNG หรือ PDF ขนาดไม่เกิน 3.5 MB" });
-      const result = await callSheet({ action: "customerSubmitSlip", orderId, phone, mimeType, fileName, base64 });
-      if (!result.ok) return res.status(400).json({ error: result.error || "ส่งหลักฐานไม่สำเร็จ" });
+      const bytes = Buffer.from(base64, "base64");
+      if (!bytes.length || bytes.length > 3 * 1024 * 1024) {
+        return res.status(400).json({ error: "ไฟล์สลิปต้องมีขนาดไม่เกิน 3 MB" });
+      }
+      const signatures = {
+        "image/jpeg": [0xff, 0xd8, 0xff],
+        "image/png": [0x89, 0x50, 0x4e, 0x47],
+        "application/pdf": [0x25, 0x50, 0x44, 0x46]
+      };
+      if (!signatures[mimeType].every((value, index) => bytes[index] === value)) {
+        return res.status(400).json({ error: "ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์" });
+      }
+
+      const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "pdf";
+      const pathname = "payment-slips/" + orderId + "-" + Date.now() + "." + extension;
+      let stored;
+      try {
+        stored = await put(pathname, bytes, {
+          access: "private",
+          addRandomSuffix: true,
+          contentType: mimeType
+        });
+      } catch (storageError) {
+        console.error("Private slip storage upload failed:", storageError && storageError.name);
+        return res.status(503).json({ error: "พื้นที่จัดเก็บสลิปยังไม่พร้อม กรุณาตรวจสอบ Vercel Private Blob Store" });
+      }
+
+      let result;
+      try {
+        result = await callSheet({
+          action: "customerSubmitSlip",
+          orderId, phone, mimeType, fileName,
+          blobPathname: stored.pathname
+        });
+      } catch (sheetError) {
+        try { await del(stored.pathname); } catch {}
+        throw sheetError;
+      }
+      if (!result.ok) {
+        try { await del(stored.pathname); } catch {}
+        return res.status(400).json({ error: result.error || "ส่งหลักฐานไม่สำเร็จ" });
+      }
       return res.status(200).json({ ok: true, state: result.state });
     }
     res.setHeader("Allow", "GET, POST");
