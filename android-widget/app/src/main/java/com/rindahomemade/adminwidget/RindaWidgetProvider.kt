@@ -41,7 +41,7 @@ class RindaWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        fun render(context: Context, summary: String, rows: String, firstPaymentId: String? = null) {
+        fun render(context: Context, summary: String, rows: String, firstPaymentId: String? = null, orderId: String? = null, total: String? = null) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, RindaWidgetProvider::class.java))
             ids.forEach { id ->
@@ -52,6 +52,8 @@ class RindaWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_confirm, View.VISIBLE)
                     val intent = Intent(context, ConfirmPaymentActivity::class.java)
                         .putExtra(ConfirmPaymentActivity.EXTRA_PAYMENT_ID, firstPaymentId)
+                        .putExtra(ConfirmPaymentActivity.EXTRA_ORDER_ID, orderId)
+                        .putExtra(ConfirmPaymentActivity.EXTRA_TOTAL, total)
                     val pending = PendingIntent.getActivity(context, firstPaymentId.hashCode(), intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     views.setOnClickPendingIntent(R.id.widget_confirm, pending)
