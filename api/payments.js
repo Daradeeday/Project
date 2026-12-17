@@ -1,5 +1,4 @@
 const QRCode = require("qrcode");
-const { put, del } = require("@vercel/blob");
 
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const API_KEY = process.env.ORDER_API_KEY;
@@ -7,7 +6,41 @@ const PROMPTPAY_ID = String(process.env.PROMPTPAY_ID || "").replace(/\D/g, "");
 const BANK_NAME = process.env.BANK_NAME || "";
 const BANK_ACCOUNT_NAME = process.env.BANK_ACCOUNT_NAME || "";
 const BANK_ACCOUNT_NUMBER = process.env.BANK_ACCOUNT_NUMBER || "";
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
 
+async function sendSlipToTelegram(bytes, mimeType, fileName, orderId) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    throw new Error("Telegram storage is not configured");
+  }
+  const form = new FormData();
+  form.append("chat_id", TELEGRAM_CHAT_ID);
+  form.append("caption", "RINDA HOMEMADE - หลักฐานการชำระเงิน\\nออเดอร์: " + orderId);
+  form.append("document", new Blob([bytes], { type: mimeType }), fileName || "payment-slip");
+  const response = await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendDocument", {
+    method: "POST",
+    body: form
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok || !data.result?.document?.file_id) {
+    console.error("Telegram sendDocument failed:", data && data.error_code);
+    throw new Error("Telegram could not store the slip");
+  }
+  return {
+    fileId: data.result.document.file_id,
+    messageId: data.result.message_id
+  };
+}
+async function deleteTelegramMessage(messageId) {
+  if (!messageId || !TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
+  try {
+    await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/deleteMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, message_id: messageId })
+    });
+  } catch {}
+}
 async function callSheet(payload) {
   if (!SHEET_URL || !API_KEY) throw new Error("ระบบยังไม่ได้ตั้งค่า");
   const response = await fetch(SHEET_URL, {
@@ -98,18 +131,14 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: "ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์" });
       }
 
-      const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/png" ? "png" : "pdf";
-      const pathname = "payment-slips/" + orderId + "-" + Date.now() + "." + extension;
-      let stored;
+      if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+        return res.status(503).json({ error: "ระบบรับสลิปยังไม่ได้ตั้งค่า Telegram" });
+      }
+      let telegram;
       try {
-        stored = await put(pathname, bytes, {
-          access: "private",
-          addRandomSuffix: true,
-          contentType: mimeType
-        });
-      } catch (storageError) {
-        console.error("Private slip storage upload failed:", storageError && storageError.name);
-        return res.status(503).json({ error: "พื้นที่จัดเก็บสลิปยังไม่พร้อม กรุณาตรวจสอบ Vercel Private Blob Store" });
+        telegram = await sendSlipToTelegram(bytes, mimeType, fileName, orderId);
+      } catch (telegramError) {
+        return res.status(503).json({ error: "ส่งสลิปเข้า Telegram ไม่สำเร็จ กรุณาลองใหม่" });
       }
 
       let result;
@@ -117,14 +146,14 @@ module.exports = async (req, res) => {
         result = await callSheet({
           action: "customerSubmitSlip",
           orderId, phone, mimeType, fileName,
-          blobPathname: stored.pathname
+          telegramFileId: telegram.fileId
         });
       } catch (sheetError) {
-        try { await del(stored.pathname); } catch {}
+        await deleteTelegramMessage(telegram.messageId);
         throw sheetError;
       }
       if (!result.ok) {
-        try { await del(stored.pathname); } catch {}
+        await deleteTelegramMessage(telegram.messageId);
         return res.status(400).json({ error: result.error || "ส่งหลักฐานไม่สำเร็จ" });
       }
       return res.status(200).json({ ok: true, state: result.state });
