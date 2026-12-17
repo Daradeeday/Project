@@ -253,6 +253,7 @@ function customerPaymentInfo(p) {
 function customerSubmitSlip(p) {
   let stage = "PAYMENT_LOOKUP";
   let createdFile = null;
+  let probeFile = null;
   const lock = LockService.getScriptLock();
   let locked = false;
   try {
@@ -293,6 +294,17 @@ function customerSubmitSlip(p) {
     stage = "DRIVE_FOLDER_ACCESS";
     const folder = DriveApp.getFolderById(folderId);
 
+    stage = "DRIVE_PROBE_CREATE";
+    probeFile = folder.createFile(
+      "RINDA_SLIP_WRITE_TEST_" + Utilities.getUuid() + ".txt",
+      "Temporary Google Drive write-permission check.",
+      MimeType.PLAIN_TEXT
+    );
+
+    stage = "DRIVE_PROBE_CLEANUP";
+    probeFile.setTrashed(true);
+    probeFile = null;
+
     stage = "DRIVE_FILE_CREATE";
     createdFile = folder.createFile(blob);
 
@@ -305,6 +317,9 @@ function customerSubmitSlip(p) {
     return json({ok:true,state:"SLIP_SUBMITTED"});
   } catch (error) {
     console.error("customerSubmitSlip failed at " + stage + ": " + error);
+    if (probeFile) {
+      try { probeFile.setTrashed(true); } catch (probeCleanupError) { console.error("Drive probe cleanup failed"); }
+    }
     if (createdFile && stage === "PAYMENT_ROW_SAVE") {
       try { createdFile.setTrashed(true); } catch (cleanupError) { console.error("Slip cleanup failed"); }
     }
@@ -314,7 +329,9 @@ function customerSubmitSlip(p) {
       PAYMENT_ROW_LOOKUP: "อ่านข้อมูลรายการชำระเงินจากชีตไม่สำเร็จ (PAYMENT_SHEET_READ_FAILED)",
       FILE_DECODE: "อ่านไฟล์สลิปไม่สำเร็จ (SLIP_FILE_READ_FAILED)",
       DRIVE_FOLDER_ACCESS: "เข้าถึงโฟลเดอร์เก็บสลิปใน Google Drive ไม่ได้ (SLIP_DRIVE_FOLDER_ACCESS_FAILED)",
-      DRIVE_FILE_CREATE: "สร้างไฟล์สลิปใน Google Drive ไม่สำเร็จ (SLIP_DRIVE_WRITE_FAILED)",
+      DRIVE_PROBE_CREATE: "Google Drive ไม่อนุญาตให้ Apps Script สร้างไฟล์ทดสอบในโฟลเดอร์นี้ (SLIP_DRIVE_PROBE_CREATE_FAILED)",
+      DRIVE_PROBE_CLEANUP: "สร้างไฟล์ทดสอบได้ แต่ลบไฟล์ทดสอบไม่สำเร็จ (SLIP_DRIVE_PROBE_CLEANUP_FAILED)",
+      DRIVE_FILE_CREATE: "สร้างไฟล์สลิปจริงใน Google Drive ไม่สำเร็จ หลังผ่านการทดสอบสิทธิ์เขียนไฟล์ (SLIP_DRIVE_WRITE_FAILED)",
       PAYMENT_ROW_SAVE: "บันทึกสถานะสลิปลงชีตไม่สำเร็จ (PAYMENT_SHEET_SAVE_FAILED)"
     };
     return json({ok:false,error:messages[stage]||"ส่งสลิปไม่สำเร็จ (SLIP_SUBMIT_FAILED)"});
