@@ -3,7 +3,7 @@
  * Load alongside ProductionCode.gs in the same Apps Script project.
  * These actions are intended to be called only by authenticated Vercel server routes.
  */
-const RH_OPERATIONAL_HEADERS = Object.freeze({
+const RINDA_OPS_SHEET_HEADERS_2026 = Object.freeze({
   Ingredients: ["ingredientId","name","unit","unitCost","currentStock","minimumStock","updatedAt"],
   StockMovements: ["movementId","ingredientId","type","quantity","unit","reference","note","createdAt"],
   Payments: ["paymentId","orderId","subtotal","shippingFee","total","state","slipFileId","createdAt","updatedAt","verifiedAt"]
@@ -11,7 +11,7 @@ const RH_OPERATIONAL_HEADERS = Object.freeze({
 
 function getOperationalSheet_(name) {
   const ss = getSheet().getParent();
-  const headers = RH_OPERATIONAL_HEADERS[name];
+  const headers = RINDA_OPS_SHEET_HEADERS_2026[name];
   if (!headers) throw new Error("Unsupported operational sheet");
   let sheet = ss.getSheetByName(name);
   if (!sheet) sheet = ss.insertSheet(name);
