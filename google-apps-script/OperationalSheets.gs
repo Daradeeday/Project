@@ -66,6 +66,13 @@ function adminSaveIngredient(p) {
       const initialStock = p.initialStock === undefined || p.initialStock === "" ? 0 : Number(p.initialStock);
       if (!Number.isFinite(initialStock) || initialStock < 0) return json({ok:false,error:"Invalid initial stock"});
       sheet.appendRow([id,safeCellText(name),safeCellText(unit),unitCost,initialStock,minimumStock,now]);
+      if (initialStock > 0) {
+        getOperationalSheet_("StockMovements").appendRow([
+          "MOV-" + Utilities.getUuid().slice(0,8).toUpperCase(), id, "ADJUSTMENT_IN",
+          initialStock, safeCellText(unit), "OPENING-STOCK",
+          "ยอดตั้งต้นจากรายการซื้อของร้าน", now
+        ]);
+      }
     } else {
       const currentStock = Number(sheet.getRange(rowNumber,5).getValue());
       sheet.getRange(rowNumber,2,1,6).setValues([[safeCellText(name),safeCellText(unit),unitCost,currentStock,minimumStock,now]]);
