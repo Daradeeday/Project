@@ -267,8 +267,10 @@ function customerSubmitSlip(p) {
     if (["image/jpeg","image/png","application/pdf"].indexOf(mime) === -1) return json({ok:false,error:"Unsupported file type"});
     const encoded = String(p.base64||"");
     if (!encoded || encoded.length > 5*1024*1024) return json({ok:false,error:"File too large"});
-    const folderId = PropertiesService.getScriptProperties().getProperty("PAYMENT_SLIP_FOLDER_ID");
-    if (!folderId) return json({ok:false,error:"Payment slip storage is not configured"});
+    stage = "DRIVE_PROPERTY_READ";
+    const folderIdValue = PropertiesService.getScriptProperties().getProperty("PAYMENT_SLIP_FOLDER_ID");
+    const folderId = String(folderIdValue || "").trim();
+    if (!folderId) return json({ok:false,error:"Payment slip storage is not configured (SLIP_DRIVE_FOLDER_ID_MISSING)"});
 
     stage = "PAYMENT_LOCK";
     if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
@@ -293,6 +295,8 @@ function customerSubmitSlip(p) {
 
     stage = "DRIVE_FOLDER_ACCESS";
     const folder = DriveApp.getFolderById(folderId);
+    // Confirm that the resolved object is readable without exposing its ID or name.
+    folder.getId();
 
     stage = "DRIVE_PROBE_CREATE";
     probeFile = folder.createFile(
@@ -320,14 +324,23 @@ function customerSubmitSlip(p) {
   } catch (error) {
     const errorText = String(error && error.message ? error.message : error).toLowerCase();
     let driveFailureCode = "";
-    if (stage === "DRIVE_FILE_CREATE") {
+    if (stage === "DRIVE_FOLDER_ACCESS") {
+      if (/permission|not have access|access denied|forbidden|insufficient|authorization|authoriz/.test(errorText)) {
+        driveFailureCode = "SLIP_DRIVE_FOLDER_PERMISSION";
+      } else if (/not found|does not exist|no item|invalid id|invalid argument/.test(errorText)) {
+        driveFailureCode = "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID";
+      } else {
+        driveFailureCode = "SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN";
+      }
+    } else if (stage === "DRIVE_FILE_CREATE") {
       if (/quota|storage|space/.test(errorText)) driveFailureCode = "SLIP_DRIVE_QUOTA";
       else if (/permission|not have access|access denied|forbidden/.test(errorText)) driveFailureCode = "SLIP_DRIVE_PERMISSION";
       else if (/size|too large|maximum/.test(errorText)) driveFailureCode = "SLIP_DRIVE_FILE_SIZE";
       else if (/invalid argument|blob|mime/.test(errorText)) driveFailureCode = "SLIP_DRIVE_BLOB";
       else driveFailureCode = "SLIP_DRIVE_CREATE_UNKNOWN";
     }
-    console.error("customerSubmitSlip failed at " + stage + " [" + driveFailureCode + "]: " + error);
+    // Log only the stage and safe diagnostic code; never log folder IDs or slip contents.
+    console.error("customerSubmitSlip failed at " + stage + " [" + (driveFailureCode || "UNCLASSIFIED") + "]");
     if (probeFile) {
       try { probeFile.setTrashed(true); } catch (probeCleanupError) { console.error("Drive probe cleanup failed"); }
     }
@@ -339,7 +352,12 @@ function customerSubmitSlip(p) {
       PAYMENT_LOCK: "ระบบกำลังประมวลผลรายการอื่น กรุณาลองใหม่ (PAYMENT_LOCK_FAILED)",
       PAYMENT_ROW_LOOKUP: "อ่านข้อมูลรายการชำระเงินจากชีตไม่สำเร็จ (PAYMENT_SHEET_READ_FAILED)",
       FILE_DECODE: "อ่านไฟล์สลิปไม่สำเร็จ (SLIP_FILE_READ_FAILED)",
-      DRIVE_FOLDER_ACCESS: "เข้าถึงโฟลเดอร์เก็บสลิปใน Google Drive ไม่ได้ (SLIP_DRIVE_FOLDER_ACCESS_FAILED)",
+      DRIVE_PROPERTY_READ: "อ่านการตั้งค่าโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_PROPERTY_READ_FAILED)",
+      DRIVE_FOLDER_ACCESS: driveFailureCode === "SLIP_DRIVE_FOLDER_PERMISSION"
+        ? "บัญชี Apps Script ไม่มีสิทธิ์เข้าถึงโฟลเดอร์เก็บสลิป (SLIP_DRIVE_FOLDER_PERMISSION)"
+        : driveFailureCode === "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID"
+          ? "ไม่พบโฟลเดอร์เก็บสลิป หรือค่าที่กำหนดไม่ใช่ Folder ID ที่ถูกต้อง (SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID)"
+          : "ตรวจสอบการเข้าถึงโฟลเดอร์เก็บสลิปไม่สำเร็จ กรุณาตรวจสอบบันทึกการทำงานของ Apps Script (SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN)",
       DRIVE_PROBE_CREATE: "Google Drive ไม่อนุญาตให้ Apps Script สร้างไฟล์ทดสอบในโฟลเดอร์นี้ (SLIP_DRIVE_PROBE_CREATE_FAILED)",
       DRIVE_PROBE_CLEANUP: "สร้างไฟล์ทดสอบได้ แต่ลบไฟล์ทดสอบไม่สำเร็จ (SLIP_DRIVE_PROBE_CLEANUP_FAILED)",
       DRIVE_FILE_CREATE: driveFailureCode === "SLIP_DRIVE_QUOTA"
