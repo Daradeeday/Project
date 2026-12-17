@@ -10,7 +10,7 @@ const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const TELEGRAM_CHAT_IDS = [...new Set([process.env.TELEGRAM_CHAT_ID, process.env.TELEGRAM_CHAT_ID_2].map((id) => String(id || "").trim()).filter(Boolean))];
 
 async function sendSlipToTelegram(bytes, mimeType, fileName, orderId) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_IDS.lengthS.length) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_IDS.length) {
     throw new Error("Telegram storage is not configured");
   }
   const results = await Promise.all(TELEGRAM_CHAT_IDS.map(async (chatId) => {
@@ -159,7 +159,7 @@ module.exports = async (req, res) => {
         throw sheetError;
       }
       if (!result.ok) {
-        await deleteTelegramMessage(telegram.messageId);
+        await deleteTelegramMessages(telegram.messages);
         return res.status(400).json({ error: result.error || "ส่งหลักฐานไม่สำเร็จ" });
       }
       return res.status(200).json({ ok: true, state: result.state });
