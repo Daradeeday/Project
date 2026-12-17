@@ -293,9 +293,11 @@ function customerSubmitSlip(p) {
     if (expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
     const blob = Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
 
-    stage = "DRIVE_FOLDER_ACCESS";
+    stage = "DRIVE_FOLDER_LOOKUP";
     const folder = DriveApp.getFolderById(folderId);
-    // Confirm that the resolved object is readable without exposing its ID or name.
+
+    stage = "DRIVE_FOLDER_VERIFY";
+    // Force a real metadata read so lookup and authorization failures are distinguishable.
     folder.getId();
 
     stage = "DRIVE_PROBE_CREATE";
@@ -324,8 +326,11 @@ function customerSubmitSlip(p) {
   } catch (error) {
     const errorText = String(error && error.message ? error.message : error).toLowerCase();
     let driveFailureCode = "";
-    if (stage === "DRIVE_FOLDER_ACCESS") {
-      if (/permission|not have access|access denied|forbidden|insufficient|authorization|authoriz/.test(errorText)) {
+    if (stage === "DRIVE_FOLDER_LOOKUP" || stage === "DRIVE_FOLDER_VERIFY") {
+      // OAuth/scope failures are not the same as a folder ACL failure.
+      if (/authorization is required|authentication required|oauth|scope|app isn't verified|app has not been verified|service invoked too many times/.test(errorText)) {
+        driveFailureCode = "SLIP_DRIVE_AUTHORIZATION_REQUIRED";
+      } else if (/permission|not have access|access denied|forbidden|insufficient/.test(errorText)) {
         driveFailureCode = "SLIP_DRIVE_FOLDER_PERMISSION";
       } else if (/not found|does not exist|no item|invalid id|invalid argument/.test(errorText)) {
         driveFailureCode = "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID";
@@ -353,11 +358,18 @@ function customerSubmitSlip(p) {
       PAYMENT_ROW_LOOKUP: "อ่านข้อมูลรายการชำระเงินจากชีตไม่สำเร็จ (PAYMENT_SHEET_READ_FAILED)",
       FILE_DECODE: "อ่านไฟล์สลิปไม่สำเร็จ (SLIP_FILE_READ_FAILED)",
       DRIVE_PROPERTY_READ: "อ่านการตั้งค่าโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_PROPERTY_READ_FAILED)",
-      DRIVE_FOLDER_ACCESS: driveFailureCode === "SLIP_DRIVE_FOLDER_PERMISSION"
-        ? "บัญชี Apps Script ไม่มีสิทธิ์เข้าถึงโฟลเดอร์เก็บสลิป (SLIP_DRIVE_FOLDER_PERMISSION)"
-        : driveFailureCode === "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID"
-          ? "ไม่พบโฟลเดอร์เก็บสลิป หรือค่าที่กำหนดไม่ใช่ Folder ID ที่ถูกต้อง (SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID)"
-          : "ตรวจสอบการเข้าถึงโฟลเดอร์เก็บสลิปไม่สำเร็จ กรุณาตรวจสอบบันทึกการทำงานของ Apps Script (SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN)",
+      DRIVE_FOLDER_LOOKUP: driveFailureCode === "SLIP_DRIVE_AUTHORIZATION_REQUIRED"
+        ? "Apps Script ยังไม่ได้รับอนุญาตให้ใช้ Google Drive กรุณาอนุญาตสิทธิ์ Drive ให้โปรเจกต์ Apps Script (SLIP_DRIVE_AUTHORIZATION_REQUIRED)"
+        : driveFailureCode === "SLIP_DRIVE_FOLDER_PERMISSION"
+          ? "บัญชีที่รัน Apps Script ไม่มีสิทธิ์เข้าถึงโฟลเดอร์เก็บสลิป (SLIP_DRIVE_FOLDER_PERMISSION)"
+          : driveFailureCode === "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID"
+            ? "ไม่พบโฟลเดอร์เก็บสลิป หรือค่าที่กำหนดไม่ใช่ Folder ID ที่ถูกต้อง (SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID)"
+            : "ตรวจสอบโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN)",
+      DRIVE_FOLDER_VERIFY: driveFailureCode === "SLIP_DRIVE_AUTHORIZATION_REQUIRED"
+        ? "Apps Script ยังไม่ได้รับอนุญาตให้อ่านข้อมูล Google Drive (SLIP_DRIVE_AUTHORIZATION_REQUIRED)"
+        : driveFailureCode === "SLIP_DRIVE_FOLDER_PERMISSION"
+          ? "บัญชีที่รัน Apps Script ไม่มีสิทธิ์อ่านโฟลเดอร์เก็บสลิป (SLIP_DRIVE_FOLDER_PERMISSION)"
+          : "อ่านข้อมูลโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN)",
       DRIVE_PROBE_CREATE: "Google Drive ไม่อนุญาตให้ Apps Script สร้างไฟล์ทดสอบในโฟลเดอร์นี้ (SLIP_DRIVE_PROBE_CREATE_FAILED)",
       DRIVE_PROBE_CLEANUP: "สร้างไฟล์ทดสอบได้ แต่ลบไฟล์ทดสอบไม่สำเร็จ (SLIP_DRIVE_PROBE_CLEANUP_FAILED)",
       DRIVE_FILE_CREATE: driveFailureCode === "SLIP_DRIVE_QUOTA"
