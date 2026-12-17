@@ -274,7 +274,7 @@ function customerSubmitSlip(p) {
     if(expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
     const blob=Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
     const file=DriveApp.getFolderById(folderId).createFile(blob);
-    file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
+    // The file inherits the private folder permissions; avoid changing sharing here.
     sheet.getRange(target,7).setValue(file.getId());
     sheet.getRange(target,6).setValue("SLIP_SUBMITTED");
     sheet.getRange(target,9).setValue(new Date());
@@ -297,7 +297,8 @@ function adminGetPaymentSlip(p) {
   return json({ok:false,error:"Payment not found"});
 }
 
-* Add the two action cases shown in FINANCE_SETUP.md to the existing doPost switch.
+/*
+ * Add the two action cases shown in FINANCE_SETUP.md to the existing doPost switch.
  */
 const RH_FINANCE_HEADERS = ["expenseId","date","category","description","amount","createdAt"];
 
