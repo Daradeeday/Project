@@ -25,6 +25,9 @@ async function callSheet(action) {
       action,
       httpStatus: response.status,
       ok: result && result.ok === true,
+      error: result && result.ok === false
+        ? String(result.error || "No error message returned").slice(0, 200)
+        : undefined,
       durationMs: Date.now() - startedAt,
       responseKeys: result && typeof result === "object" ? Object.keys(result) : []
     });
