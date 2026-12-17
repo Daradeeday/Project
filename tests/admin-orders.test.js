@@ -51,7 +51,8 @@ test("PATCH validates and forwards shipping fee and fulfillment status", async (
   let payload;
   global.fetch = async (_url, options) => {
     payload = JSON.parse(options.body);
-    return { ok: true, json: async () => ({ ok: true }) };
+    const result = payload.action === "adminListPayments" ? { ok: true, payments: [{ orderId: "RH-20261214-1234ABCD", state: "PAID" }] } : { ok: true };
+    return { ok: true, json: async () => result };
   };
   try {
     const res = responseRecorder();
