@@ -7,39 +7,45 @@ const BANK_NAME = process.env.BANK_NAME || "";
 const BANK_ACCOUNT_NAME = process.env.BANK_ACCOUNT_NAME || "";
 const BANK_ACCOUNT_NUMBER = process.env.BANK_ACCOUNT_NUMBER || "";
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
+const TELEGRAM_CHAT_IDS = [...new Set([process.env.TELEGRAM_CHAT_ID, process.env.TELEGRAM_CHAT_ID_2].map((id) => String(id || "").trim()).filter(Boolean))];
 
 async function sendSlipToTelegram(bytes, mimeType, fileName, orderId) {
-  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_IDS.lengthS.length) {
     throw new Error("Telegram storage is not configured");
   }
-  const form = new FormData();
-  form.append("chat_id", TELEGRAM_CHAT_ID);
-  form.append("caption", "RINDA HOMEMADE - หลักฐานการชำระเงิน\\nออเดอร์: " + orderId);
-  form.append("document", new Blob([bytes], { type: mimeType }), fileName || "payment-slip");
-  const response = await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendDocument", {
-    method: "POST",
-    body: form
-  });
-  const data = await response.json();
-  if (!response.ok || !data.ok || !data.result?.document?.file_id) {
-    console.error("Telegram sendDocument failed:", data && data.error_code);
-    throw new Error("Telegram could not store the slip");
-  }
+  const results = await Promise.all(TELEGRAM_CHAT_IDS.map(async (chatId) => {
+    const form = new FormData();
+    form.append("chat_id", chatId);
+    form.append("caption", "RINDA HOMEMADE - หลักฐานการชำระเงิน\\nออเดอร์: " + orderId);
+    form.append("document", new Blob([bytes], { type: mimeType }), fileName || "payment-slip");
+    const response = await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendDocument", {
+      method: "POST",
+      body: form
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok || !data.result?.document?.file_id) {
+      console.error("Telegram sendDocument failed:", data && data.error_code);
+      throw new Error("Telegram could not store the slip for every admin");
+    }
+    return { fileId: data.result.document.file_id, chatId, messageId: data.result.message_id };
+  }));
   return {
-    fileId: data.result.document.file_id,
-    messageId: data.result.message_id
+    fileId: results[0].fileId,
+    messages: results.map(({ chatId, messageId }) => ({ chatId, messageId }))
   };
 }
-async function deleteTelegramMessage(messageId) {
-  if (!messageId || !TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return;
-  try {
-    await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/deleteMessage", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, message_id: messageId })
-    });
-  } catch {}
+async function deleteTelegramMessages(messages) {
+  if (!Array.isArray(messages) || !TELEGRAM_BOT_TOKEN) return;
+  await Promise.all(messages.map(async ({ chatId, messageId }) => {
+    if (!chatId || !messageId) return;
+    try {
+      await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/deleteMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, message_id: messageId })
+      });
+    } catch {}
+  }));
 }
 async function callSheet(payload) {
   if (!SHEET_URL || !API_KEY) throw new Error("ระบบยังไม่ได้ตั้งค่า");
@@ -131,7 +137,7 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: "ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์" });
       }
 
-      if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+      if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_IDS.length) {
         return res.status(503).json({ error: "ระบบรับสลิปยังไม่ได้ตั้งค่า Telegram" });
       }
       let telegram;
@@ -149,7 +155,7 @@ module.exports = async (req, res) => {
           telegramFileId: telegram.fileId
         });
       } catch (sheetError) {
-        await deleteTelegramMessage(telegram.messageId);
+        await deleteTelegramMessages(telegram.messages);
         throw sheetError;
       }
       if (!result.ok) {
