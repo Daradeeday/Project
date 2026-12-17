@@ -306,6 +306,8 @@ function customerSubmitSlip(p) {
     probeFile = null;
 
     stage = "DRIVE_FILE_CREATE";
+    // Capture only safe diagnostic attributes; never log or return slip contents.
+    console.log("Slip upload metadata: mime=" + mime + ", bytes=" + bytes.length);
     createdFile = folder.createFile(blob);
 
     stage = "PAYMENT_ROW_SAVE";
@@ -316,7 +318,16 @@ function customerSubmitSlip(p) {
 
     return json({ok:true,state:"SLIP_SUBMITTED"});
   } catch (error) {
-    console.error("customerSubmitSlip failed at " + stage + ": " + error);
+    const errorText = String(error && error.message ? error.message : error).toLowerCase();
+    let driveFailureCode = "";
+    if (stage === "DRIVE_FILE_CREATE") {
+      if (/quota|storage|space/.test(errorText)) driveFailureCode = "SLIP_DRIVE_QUOTA";
+      else if (/permission|not have access|access denied|forbidden/.test(errorText)) driveFailureCode = "SLIP_DRIVE_PERMISSION";
+      else if (/size|too large|maximum/.test(errorText)) driveFailureCode = "SLIP_DRIVE_FILE_SIZE";
+      else if (/invalid argument|blob|mime/.test(errorText)) driveFailureCode = "SLIP_DRIVE_BLOB";
+      else driveFailureCode = "SLIP_DRIVE_CREATE_UNKNOWN";
+    }
+    console.error("customerSubmitSlip failed at " + stage + " [" + driveFailureCode + "]: " + error);
     if (probeFile) {
       try { probeFile.setTrashed(true); } catch (probeCleanupError) { console.error("Drive probe cleanup failed"); }
     }
@@ -331,7 +342,15 @@ function customerSubmitSlip(p) {
       DRIVE_FOLDER_ACCESS: "เข้าถึงโฟลเดอร์เก็บสลิปใน Google Drive ไม่ได้ (SLIP_DRIVE_FOLDER_ACCESS_FAILED)",
       DRIVE_PROBE_CREATE: "Google Drive ไม่อนุญาตให้ Apps Script สร้างไฟล์ทดสอบในโฟลเดอร์นี้ (SLIP_DRIVE_PROBE_CREATE_FAILED)",
       DRIVE_PROBE_CLEANUP: "สร้างไฟล์ทดสอบได้ แต่ลบไฟล์ทดสอบไม่สำเร็จ (SLIP_DRIVE_PROBE_CLEANUP_FAILED)",
-      DRIVE_FILE_CREATE: "สร้างไฟล์สลิปจริงใน Google Drive ไม่สำเร็จ หลังผ่านการทดสอบสิทธิ์เขียนไฟล์ (SLIP_DRIVE_WRITE_FAILED)",
+      DRIVE_FILE_CREATE: driveFailureCode === "SLIP_DRIVE_QUOTA"
+        ? "พื้นที่ Google Drive ไม่เพียงพอหรือถึงโควตาการสร้างไฟล์ (SLIP_DRIVE_QUOTA)"
+        : driveFailureCode === "SLIP_DRIVE_PERMISSION"
+          ? "บัญชี Apps Script ไม่มีสิทธิ์สร้างไฟล์สลิปจริง (SLIP_DRIVE_PERMISSION)"
+          : driveFailureCode === "SLIP_DRIVE_FILE_SIZE"
+            ? "ไฟล์สลิปมีขนาดเกินข้อจำกัดของ Google Drive (SLIP_DRIVE_FILE_SIZE)"
+            : driveFailureCode === "SLIP_DRIVE_BLOB"
+              ? "รูปแบบข้อมูลไฟล์สลิปไม่ถูกต้อง (SLIP_DRIVE_BLOB)"
+              : "สร้างไฟล์สลิปจริงไม่สำเร็จหลังผ่านการทดสอบโฟลเดอร์ (" + (driveFailureCode || "SLIP_DRIVE_CREATE_UNKNOWN") + ")",
       PAYMENT_ROW_SAVE: "บันทึกสถานะสลิปลงชีตไม่สำเร็จ (PAYMENT_SHEET_SAVE_FAILED)"
     };
     return json({ok:false,error:messages[stage]||"ส่งสลิปไม่สำเร็จ (SLIP_SUBMIT_FAILED)"});
