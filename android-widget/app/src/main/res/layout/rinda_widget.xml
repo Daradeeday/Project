@@ -7,6 +7,8 @@
         android:layout_marginTop="4dp" android:text="กำลังโหลดรายการ..." android:textColor="#806C5E" android:textSize="12sp" />
     <TextView android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="10dp" android:text="รายการรอตรวจสอบจะแสดงที่นี่" android:textColor="#493326" android:textSize="13sp" />
+    <Button android:id="@+id/widget_confirm" android:layout_width="match_parent" android:layout_height="42dp"
+        android:layout_marginTop="8dp" android:text="ตรวจสอบและยืนยันรายการแรก" android:textAllCaps="false" />
     <Button android:id="@+id/widget_refresh" android:layout_width="match_parent" android:layout_height="40dp"
-        android:layout_marginTop="8dp" android:text="รีเฟรชรายการ" android:textAllCaps="false" />
+        android:layout_marginTop="4dp" android:text="รีเฟรชรายการ" android:textAllCaps="false" />
 </LinearLayout>
