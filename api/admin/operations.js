@@ -18,22 +18,30 @@ async function notifyOrderConfirmed(result) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return false;
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"]/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
+  }[ch]));
   const text = [
-    "✅ RINDA HOMEMADE — ยืนยันออเดอร์สำเร็จ",
+    "🍪 <b>RINDA HOMEMADE</b>",
+    "━━━━━━━━━━━━━━━━━━",
+    "🛎️ <b>ยืนยันออเดอร์แล้ว</b>",
     "",
-    "เลขออเดอร์: " + String(result.orderId || "-"),
-    "ชื่อลูกค้า: " + String(result.orderName || "-"),
-    "จำนวน: " + String(result.quantity || 0) + " ถุง",
-    "ยอดชำระ: " + Number(result.total || 0).toLocaleString("th-TH") + " บาท",
-    "สถานะออเดอร์: " + String(result.orderStatus || "กำลังเตรียมสินค้า"),
+    "เลขออเดอร์: <code>" + escapeHtml(result.orderId) + "</code>",
+    "📦 จำนวน: <b>" + escapeHtml(result.quantity) + " ถุง</b>",
+    "ชื่อ: " + escapeHtml(result.orderName),
+    "โทร: <code>" + escapeHtml(result.phone) + "</code>",
+    "พื้นที่: " + escapeHtml(result.area),
     "",
-    "ตรวจสอบยอดเงินเข้าแล้ว และยืนยันให้เริ่มเตรียมสินค้าได้"
-  ].join("\\n");
+    "ค่าสินค้า: <b>" + escapeHtml(result.subtotal) + " บาท</b>",
+    "ค่าจัดส่ง: " + escapeHtml(result.shippingFee) + " บาท",
+    "ยอดรวม: " + escapeHtml(result.total) + " บาท",
+    "สถานะ: " + escapeHtml(result.orderStatus || "กำลังเตรียมสินค้า")
+  ].join("\n");
   try {
     const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text })
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" })
     });
     const data = await response.json();
     return Boolean(response.ok && data.ok);
