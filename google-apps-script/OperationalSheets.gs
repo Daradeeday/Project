@@ -251,153 +251,57 @@ function customerPaymentInfo(p) {
   return json({ok:false,error:"ร้านยังไม่ได้สร้างรายการชำระเงิน"});
 }
 function customerSubmitSlip(p) {
-  let stage = "PAYMENT_LOOKUP";
-  let createdFile = null;
-  let probeFile = null;
+  const orderId = String(p.orderId || "").trim().toUpperCase();
+  const phone = normalizePhone(p.phone);
+  const mime = String(p.mimeType || "");
+  const pathname = String(p.blobPathname || "");
+  if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId) || !/^0[0-9]{9}$/.test(phone)) return json({ok:false,error:"ข้อมูลคำสั่งซื้อไม่ถูกต้อง"});
+  if (["image/jpeg","image/png","application/pdf"].indexOf(mime) === -1) return json({ok:false,error:"ชนิดไฟล์สลิปไม่รองรับ"});
+  if (!/^payment-slips\/[A-Za-z0-9._/-]+$/.test(pathname) || pathname.indexOf("..") !== -1) return json({ok:false,error:"ข้อมูลไฟล์สลิปไม่ถูกต้อง"});
+  const extension = mime === "image/jpeg" ? ".jpg" : mime === "image/png" ? ".png" : ".pdf";
+  if (!pathname.toLowerCase().endsWith(extension)) return json({ok:false,error:"นามสกุลไฟล์ไม่ตรงกับชนิดไฟล์"});
   const lock = LockService.getScriptLock();
-  let locked = false;
+  if (!lock.tryLock(10000)) return json({ok:false,error:"ระบบกำลังประมวลผลรายการอื่น กรุณาลองใหม่"});
   try {
-    const info = customerPaymentInfo({orderId:p.orderId,phone:p.phone});
+    const info = customerPaymentInfo({orderId,phone});
     const parsed = JSON.parse(info.getContent());
-    if (!parsed.ok) return json({ok:false,error:parsed.error||"ไม่พบรายการชำระเงิน"});
+    if (!parsed.ok) return json({ok:false,error:parsed.error || "ไม่พบรายการชำระเงิน"});
     if (parsed.payment.state !== "PENDING_PAYMENT") return json({ok:false,error:"รายการนี้ไม่อยู่ในสถานะที่ส่งสลิปได้"});
     if (parsed.payment.expiresAt && Date.now() >= new Date(parsed.payment.expiresAt).getTime()) return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
-
-    const mime = String(p.mimeType||"");
-    if (["image/jpeg","image/png","application/pdf"].indexOf(mime) === -1) return json({ok:false,error:"Unsupported file type"});
-    const encoded = String(p.base64||"");
-    if (!encoded || encoded.length > 5*1024*1024) return json({ok:false,error:"File too large"});
-    stage = "DRIVE_PROPERTY_READ";
-    const folderIdValue = PropertiesService.getScriptProperties().getProperty("PAYMENT_SLIP_FOLDER_ID");
-    const folderId = String(folderIdValue || "").trim();
-    if (!folderId) return json({ok:false,error:"Payment slip storage is not configured (SLIP_DRIVE_FOLDER_ID_MISSING)"});
-
-    stage = "PAYMENT_LOCK";
-    if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
-    locked = true;
-
-    stage = "PAYMENT_ROW_LOOKUP";
-    const sheet = paymentSheetWithExpiry_();
-    const last = sheet.getLastRow();
+    const sheet = paymentSheetWithExpiry_(), last = sheet.getLastRow();
     if (last < 2) return json({ok:false,error:"ไม่พบรายการชำระเงินในชีต"});
     const rows = sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
     let target = -1;
     for (let i=rows.length-1;i>=0;i--) {
-      if (String(rows[i][1])===String(p.orderId) && String(rows[i][5])==="PENDING_PAYMENT") { target=i+2; break; }
+      if (String(rows[i][1]) === orderId && String(rows[i][5]) === "PENDING_PAYMENT") { target = i + 2; break; }
     }
-    if (target < 0) return json({ok:false,error:"Payment state changed; refresh and try again"});
-
-    stage = "FILE_DECODE";
-    const bytes = Utilities.base64Decode(encoded);
-    const expected = mime==="image/jpeg" ? [0xFF,0xD8,0xFF] : mime==="image/png" ? [0x89,0x50,0x4E,0x47] : [0x25,0x50,0x44,0x46];
-    if (expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
-    const blob = Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
-
-    stage = "DRIVE_FOLDER_LOOKUP";
-    const folder = DriveApp.getFolderById(folderId);
-
-    stage = "DRIVE_FOLDER_VERIFY";
-    // Force a real metadata read so lookup and authorization failures are distinguishable.
-    folder.getId();
-
-    stage = "DRIVE_PROBE_CREATE";
-    probeFile = folder.createFile(
-      "RINDA_SLIP_WRITE_TEST_" + Utilities.getUuid() + ".txt",
-      "Temporary Google Drive write-permission check.",
-      MimeType.PLAIN_TEXT
-    );
-
-    stage = "DRIVE_PROBE_CLEANUP";
-    probeFile.setTrashed(true);
-    probeFile = null;
-
-    stage = "DRIVE_FILE_CREATE";
-    // Capture only safe diagnostic attributes; never log or return slip contents.
-    console.log("Slip upload metadata: mime=" + mime + ", bytes=" + bytes.length);
-    createdFile = folder.createFile(blob);
-
-    stage = "PAYMENT_ROW_SAVE";
-    sheet.getRange(target,7).setValue(createdFile.getId());
+    if (target < 0) return json({ok:false,error:"สถานะการชำระเงินเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่"});
+    sheet.getRange(target,7).setValue(pathname);
     sheet.getRange(target,6).setValue("SLIP_SUBMITTED");
     sheet.getRange(target,9).setValue(new Date());
     SpreadsheetApp.flush();
-
     return json({ok:true,state:"SLIP_SUBMITTED"});
   } catch (error) {
-    const errorText = String(error && error.message ? error.message : error).toLowerCase();
-    let driveFailureCode = "";
-    if (stage === "DRIVE_FOLDER_LOOKUP" || stage === "DRIVE_FOLDER_VERIFY") {
-      // OAuth/scope failures are not the same as a folder ACL failure.
-      if (/authorization is required|authentication required|oauth|scope|app isn't verified|app has not been verified|service invoked too many times/.test(errorText)) {
-        driveFailureCode = "SLIP_DRIVE_AUTHORIZATION_REQUIRED";
-      } else if (/permission|not have access|access denied|forbidden|insufficient/.test(errorText)) {
-        driveFailureCode = "SLIP_DRIVE_FOLDER_PERMISSION";
-      } else if (/not found|does not exist|no item|invalid id|invalid argument/.test(errorText)) {
-        driveFailureCode = "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID";
-      } else {
-        driveFailureCode = "SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN";
-      }
-    } else if (stage === "DRIVE_FILE_CREATE") {
-      if (/quota|storage|space/.test(errorText)) driveFailureCode = "SLIP_DRIVE_QUOTA";
-      else if (/permission|not have access|access denied|forbidden/.test(errorText)) driveFailureCode = "SLIP_DRIVE_PERMISSION";
-      else if (/size|too large|maximum/.test(errorText)) driveFailureCode = "SLIP_DRIVE_FILE_SIZE";
-      else if (/invalid argument|blob|mime/.test(errorText)) driveFailureCode = "SLIP_DRIVE_BLOB";
-      else driveFailureCode = "SLIP_DRIVE_CREATE_UNKNOWN";
-    }
-    // Log only the stage and safe diagnostic code; never log folder IDs or slip contents.
-    console.error("customerSubmitSlip failed at " + stage + " [" + (driveFailureCode || "UNCLASSIFIED") + "]");
-    if (probeFile) {
-      try { probeFile.setTrashed(true); } catch (probeCleanupError) { console.error("Drive probe cleanup failed"); }
-    }
-    if (createdFile && stage === "PAYMENT_ROW_SAVE") {
-      try { createdFile.setTrashed(true); } catch (cleanupError) { console.error("Slip cleanup failed"); }
-    }
-    const messages = {
-      PAYMENT_LOOKUP: "ตรวจสอบรายการชำระเงินไม่สำเร็จ (PAYMENT_LOOKUP_FAILED)",
-      PAYMENT_LOCK: "ระบบกำลังประมวลผลรายการอื่น กรุณาลองใหม่ (PAYMENT_LOCK_FAILED)",
-      PAYMENT_ROW_LOOKUP: "อ่านข้อมูลรายการชำระเงินจากชีตไม่สำเร็จ (PAYMENT_SHEET_READ_FAILED)",
-      FILE_DECODE: "อ่านไฟล์สลิปไม่สำเร็จ (SLIP_FILE_READ_FAILED)",
-      DRIVE_PROPERTY_READ: "อ่านการตั้งค่าโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_PROPERTY_READ_FAILED)",
-      DRIVE_FOLDER_LOOKUP: driveFailureCode === "SLIP_DRIVE_AUTHORIZATION_REQUIRED"
-        ? "Apps Script ยังไม่ได้รับอนุญาตให้ใช้ Google Drive กรุณาอนุญาตสิทธิ์ Drive ให้โปรเจกต์ Apps Script (SLIP_DRIVE_AUTHORIZATION_REQUIRED)"
-        : driveFailureCode === "SLIP_DRIVE_FOLDER_PERMISSION"
-          ? "บัญชีที่รัน Apps Script ไม่มีสิทธิ์เข้าถึงโฟลเดอร์เก็บสลิป (SLIP_DRIVE_FOLDER_PERMISSION)"
-          : driveFailureCode === "SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID"
-            ? "ไม่พบโฟลเดอร์เก็บสลิป หรือค่าที่กำหนดไม่ใช่ Folder ID ที่ถูกต้อง (SLIP_DRIVE_FOLDER_NOT_FOUND_OR_INVALID)"
-            : "ตรวจสอบโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN)",
-      DRIVE_FOLDER_VERIFY: driveFailureCode === "SLIP_DRIVE_AUTHORIZATION_REQUIRED"
-        ? "Apps Script ยังไม่ได้รับอนุญาตให้อ่านข้อมูล Google Drive (SLIP_DRIVE_AUTHORIZATION_REQUIRED)"
-        : driveFailureCode === "SLIP_DRIVE_FOLDER_PERMISSION"
-          ? "บัญชีที่รัน Apps Script ไม่มีสิทธิ์อ่านโฟลเดอร์เก็บสลิป (SLIP_DRIVE_FOLDER_PERMISSION)"
-          : "อ่านข้อมูลโฟลเดอร์เก็บสลิปไม่สำเร็จ (SLIP_DRIVE_FOLDER_ACCESS_UNKNOWN)",
-      DRIVE_PROBE_CREATE: "Google Drive ไม่อนุญาตให้ Apps Script สร้างไฟล์ทดสอบในโฟลเดอร์นี้ (SLIP_DRIVE_PROBE_CREATE_FAILED)",
-      DRIVE_PROBE_CLEANUP: "สร้างไฟล์ทดสอบได้ แต่ลบไฟล์ทดสอบไม่สำเร็จ (SLIP_DRIVE_PROBE_CLEANUP_FAILED)",
-      DRIVE_FILE_CREATE: driveFailureCode === "SLIP_DRIVE_QUOTA"
-        ? "พื้นที่ Google Drive ไม่เพียงพอหรือถึงโควตาการสร้างไฟล์ (SLIP_DRIVE_QUOTA)"
-        : driveFailureCode === "SLIP_DRIVE_PERMISSION"
-          ? "บัญชี Apps Script ไม่มีสิทธิ์สร้างไฟล์สลิปจริง (SLIP_DRIVE_PERMISSION)"
-          : driveFailureCode === "SLIP_DRIVE_FILE_SIZE"
-            ? "ไฟล์สลิปมีขนาดเกินข้อจำกัดของ Google Drive (SLIP_DRIVE_FILE_SIZE)"
-            : driveFailureCode === "SLIP_DRIVE_BLOB"
-              ? "รูปแบบข้อมูลไฟล์สลิปไม่ถูกต้อง (SLIP_DRIVE_BLOB)"
-              : "สร้างไฟล์สลิปจริงไม่สำเร็จหลังผ่านการทดสอบโฟลเดอร์ (" + (driveFailureCode || "SLIP_DRIVE_CREATE_UNKNOWN") + ")",
-      PAYMENT_ROW_SAVE: "บันทึกสถานะสลิปลงชีตไม่สำเร็จ (PAYMENT_SHEET_SAVE_FAILED)"
-    };
-    return json({ok:false,error:messages[stage]||"ส่งสลิปไม่สำเร็จ (SLIP_SUBMIT_FAILED)"});
-  } finally {
-    if (locked) lock.releaseLock();
-  }
+    console.error("customerSubmitSlip sheet update failed:", error && error.name);
+    return json({ok:false,error:"บันทึกสถานะการส่งสลิปลงชีตไม่สำเร็จ"});
+  } finally { lock.releaseLock(); }
 }
 
 function adminGetPaymentSlip(p) {
-  const paymentId=String(p.paymentId||"").trim();
+  const paymentId = String(p.paymentId || "").trim();
   if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId)) return json({ok:false,error:"Invalid payment"});
-  const sheet=paymentSheetWithExpiry_(), last=sheet.getLastRow();
-  if(last<2)return json({ok:false,error:"Payment not found"});
-  const rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
-  for(let i=0;i<rows.length;i++) if(String(rows[i][0])===paymentId){
-    if(String(rows[i][5])!=="SLIP_SUBMITTED" || !rows[i][6]) return json({ok:false,error:"Slip not available"});
-    const file=DriveApp.getFileById(String(rows[i][6])), blob=file.getBlob();
+  const sheet = paymentSheetWithExpiry_(), last = sheet.getLastRow();
+  if (last < 2) return json({ok:false,error:"Payment not found"});
+  const rows = sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
+  for (let i=0;i<rows.length;i++) {
+    if (String(rows[i][0]) !== paymentId) continue;
+    const slipRef = String(rows[i][6] || "");
+    if (String(rows[i][5]) !== "SLIP_SUBMITTED" || !slipRef) return json({ok:false,error:"Slip not available"});
+    if (slipRef.indexOf("payment-slips/") === 0) {
+      const mimeType = /\.png$/i.test(slipRef) ? "image/png" : /\.pdf$/i.test(slipRef) ? "application/pdf" : "image/jpeg";
+      return json({ok:true,blobPathname:slipRef,mimeType});
+    }
+    const file = DriveApp.getFileById(slipRef), blob = file.getBlob();
     return json({ok:true,mimeType:blob.getContentType(),fileName:file.getName(),base64:Utilities.base64Encode(blob.getBytes())});
   }
   return json({ok:false,error:"Payment not found"});
