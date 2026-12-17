@@ -2,15 +2,41 @@ const { verifySession, getCookie, isSameOrigin } = require("../../lib/admin-auth
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const API_KEY = process.env.ORDER_API_KEY;
 
-async function callSheet(payload) {
+async function callSheet(action) {
   if (!SHEET_URL || !API_KEY) throw new Error("ระบบยังไม่ได้ตั้งค่า");
-  const response = await fetch(SHEET_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...payload, apiKey: API_KEY })
-  });
-  if (!response.ok) throw new Error("เชื่อมต่อฐานข้อมูลไม่สำเร็จ");
-  return response.json();
+
+  const startedAt = Date.now();
+  try {
+    const response = await fetch(SHEET_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, apiKey: API_KEY })
+    });
+
+    if (!response.ok) {
+      console.error("[finance] Apps Script request failed", {
+        action, httpStatus: response.status, durationMs: Date.now() - startedAt
+      });
+      throw new Error("เชื่อมต่อฐานข้อมูลไม่สำเร็จ");
+    }
+
+    const result = await response.json();
+    console.info("[finance] Apps Script request completed", {
+      action,
+      httpStatus: response.status,
+      ok: result && result.ok === true,
+      durationMs: Date.now() - startedAt,
+      responseKeys: result && typeof result === "object" ? Object.keys(result) : []
+    });
+    return result;
+  } catch (error) {
+    console.error("[finance] Apps Script request error", {
+      action,
+      durationMs: Date.now() - startedAt,
+      error: String(error && error.message || error).slice(0, 200)
+    });
+    throw error;
+  }
 }
 
 function isValidISODate(value) {
@@ -30,20 +56,37 @@ module.exports = async (req, res) => {
 
   if (req.method === "GET") {
     try {
-      const [orders, payments, expenses] = await Promise.all([
-        callSheet({ action: "adminListOrders" }),
-        callSheet({ action: "adminListPayments" }),
-        callSheet({ action: "adminListExpenses" })
-      ]);
-      if (!orders.ok || !payments.ok || !expenses.ok) {
+      const actions = ["adminListOrders", "adminListPayments", "adminListExpenses"];
+      const results = await Promise.allSettled(actions.map(action => callSheet(action)));
+      const [ordersResult, paymentsResult, expensesResult] = results;
+
+      if (results.some(result =>
+        result.status !== "fulfilled" || !result.value || result.value.ok !== true
+      )) {
+        console.error("[finance] One or more finance data sources failed", {
+          results: results.map((result, index) => ({
+            action: actions[index],
+            status: result.status,
+            ok: result.status === "fulfilled" && result.value
+              ? result.value.ok === true
+              : false
+          }))
+        });
         return res.status(503).json({ error: "โหลดข้อมูลการเงินไม่สำเร็จ" });
       }
+
+      const orders = ordersResult.value;
+      const payments = paymentsResult.value;
+      const expenses = expensesResult.value;
       return res.status(200).json({
         orders: orders.orders || [],
         payments: payments.payments || [],
         expenses: expenses.expenses || []
       });
-    } catch {
+    } catch (error) {
+      console.error("[finance] Finance GET failed", {
+        error: String(error && error.message || error).slice(0, 200)
+      });
       return res.status(503).json({
         error: "ไม่สามารถโหลดข้อมูลการเงินได้ กรุณาตรวจสอบการตั้งค่า Apps Script"
       });
