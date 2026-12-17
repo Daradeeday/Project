@@ -10,11 +10,14 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 
 class RindaWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id -> manager.updateAppWidget(id, loadingView(context)) }
+        schedulePeriodic(context)
         refresh(context)
     }
 
@@ -25,6 +28,13 @@ class RindaWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "com.rindahomemade.adminwidget.REFRESH"
+
+        fun schedulePeriodic(context: Context) {
+            val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "rinda-widget-periodic-refresh", ExistingPeriodicWorkPolicy.KEEP, request
+            )
+        }
 
         fun refresh(context: Context) {
             val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>().build()
