@@ -24,6 +24,11 @@ module.exports = async (req, res) => {
 
   if (req.method === "GET") {
     try {
+      if (String(req.query?.payments || "") === "1") {
+        const paymentData = await callSheet({ action: "adminListPayments" });
+        if (!paymentData.ok) return res.status(400).json({ error: "โหลดรายการชำระเงินไม่สำเร็จ" });
+        return res.status(200).json({ payments: paymentData.payments || [] });
+      }
       const [inventory, paymentData] = await Promise.all([
         callSheet({ action: "adminListInventory" }),
         callSheet({ action: "adminListPayments" })
