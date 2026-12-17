@@ -83,6 +83,10 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "ข้อมูลการชำระเงินไม่ถูกต้อง" });
     }
     payload = { action: "adminUpdatePayment", paymentId, state: body.state };
+  } else if (body.action === "getPaymentSlip") {
+    const paymentId = String(body.paymentId || "");
+    if (!/^PAY-[A-F0-9-]{20,40}$/i.test(paymentId)) return res.status(400).json({ error: "เลขรายการชำระเงินไม่ถูกต้อง" });
+    payload = { action: "adminGetPaymentSlip", paymentId };
   } else {
     return res.status(400).json({ error: "ไม่รู้จักคำสั่ง" });
   }
