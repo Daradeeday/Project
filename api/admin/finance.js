@@ -2,7 +2,7 @@ const { verifySession, getCookie, isSameOrigin } = require("../../lib/admin-auth
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const API_KEY = process.env.ORDER_API_KEY;
 
-async function callSheet(action) {
+async function callSheet(action, payload = {}) {
   if (!SHEET_URL || !API_KEY) throw new Error("ระบบยังไม่ได้ตั้งค่า");
 
   const startedAt = Date.now();
@@ -10,7 +10,7 @@ async function callSheet(action) {
     const response = await fetch(SHEET_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, apiKey: API_KEY })
+      body: JSON.stringify({ ...payload, action, apiKey: API_KEY })
     });
 
     if (!response.ok) {
@@ -116,8 +116,8 @@ module.exports = async (req, res) => {
     }
 
     try {
-      const result = await callSheet({
-        action: "adminSaveExpense", category, description, amount, date
+      const result = await callSheet("adminSaveExpense", {
+        category, description, amount, date
       });
       if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกค่าใช้จ่ายไม่สำเร็จ" });
       return res.status(200).json({ ok: true, expense: result.expense });
