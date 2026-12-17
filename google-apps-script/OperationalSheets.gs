@@ -293,8 +293,7 @@ function adminGetPaymentSlip(p) {
     if (String(rows[i][5]) !== "SLIP_SUBMITTED" || !slipRef) return json({ok:false,error:"Slip not available"});
     if (slipRef.indexOf("TG:") === 0) {
       const telegramFileId = slipRef.slice(3);
-      const mimeType = /\\.png$/i.test(String(rows[i][6])) ? "image/png" : "application/octet-stream";
-      return json({ok:true,telegramFileId,mimeType:"application/octet-stream"});
+      return json({ok:true,telegramFileId});
     }
     if (slipRef.indexOf("payment-slips/") === 0) {
       const mimeType = /\.png$/i.test(slipRef) ? "image/png" : /\.pdf$/i.test(slipRef) ? "application/pdf" : "image/jpeg";
