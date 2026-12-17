@@ -14,6 +14,35 @@ async function callSheet(payload) {
   return response.json();
 }
 
+async function notifyOrderConfirmed(result) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chatId) return false;
+  const text = [
+    "✅ RINDA HOMEMADE — ยืนยันออเดอร์สำเร็จ",
+    "",
+    "เลขออเดอร์: " + String(result.orderId || "-"),
+    "ชื่อลูกค้า: " + String(result.orderName || "-"),
+    "จำนวน: " + String(result.quantity || 0) + " ถุง",
+    "ยอดชำระ: " + Number(result.total || 0).toLocaleString("th-TH") + " บาท",
+    "สถานะออเดอร์: " + String(result.orderStatus || "กำลังเตรียมสินค้า"),
+    "",
+    "ตรวจสอบยอดเงินเข้าแล้ว และยืนยันให้เริ่มเตรียมสินค้าได้"
+  ].join("\\n");
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text })
+    });
+    const data = await response.json();
+    return Boolean(response.ok && data.ok);
+  } catch (error) {
+    console.error("Telegram order confirmation notification failed:", error && error.name);
+    return false;
+  }
+}
+
 function owner(req) {
   return verifySession(getCookie(req), process.env.ADMIN_SESSION_SECRET);
 }
@@ -99,6 +128,10 @@ module.exports = async (req, res) => {
   try {
     const result = await callSheet(payload);
     if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกไม่สำเร็จ" });
+    if (body.action === "updatePayment" && body.state === "PAID" && result.confirmedNow) {
+      const telegramNotified = await notifyOrderConfirmed(result);
+      return res.status(200).json({ ...result, telegramNotified });
+    }
     if (body.action === "getPaymentSlip" && result.telegramFileId) {
       const token = process.env.TELEGRAM_BOT_TOKEN;
       if (!token) return res.status(503).json({ error: "ระบบยังไม่ได้ตั้งค่า Telegram" });
