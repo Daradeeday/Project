@@ -27,7 +27,7 @@ async function notifyOrderConfirmed(result) {
     "🛎️ <b>ยืนยันออเดอร์แล้ว</b>",
     "",
     "เลขออเดอร์: <code>" + escapeHtml(result.orderId) + "</code>",
-    "📦 จำนวน: <b>" + escapeHtml(result.quantity) + " ถุง</b>",
+    "📦 จำนวนรวม: <b>" + escapeHtml(result.quantity) + " รายการ</b>",
     "ชื่อ: " + escapeHtml(result.orderName),
     "โทร: <code>" + escapeHtml(result.phone) + "</code>",
     "พื้นที่: " + escapeHtml(result.area),
