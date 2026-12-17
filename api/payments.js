@@ -96,3 +96,5 @@ module.exports = async (req, res) => {
 };
 
 module.exports._test = { crc16, promptPayPayload };
+
+module.exports.config = { api: { bodyParser: { sizeLimit: "4.5mb" } } };

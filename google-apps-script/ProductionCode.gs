@@ -30,7 +30,7 @@ function doPost(e) {
       case "adminCreatePayment": return adminCreatePayment(payload);
       case "adminUpdatePayment": return adminUpdatePayment(payload);
       case "adminListPayments": return adminListPayments();
-      // Customer payment actions (CustomerPayments.gs)
+      // Customer payment actions (merged into OperationalSheets.gs)
       case "customerPaymentInfo": return customerPaymentInfo(payload);
       case "customerSubmitSlip": return customerSubmitSlip(payload);
       case "adminGetPaymentSlip": return adminGetPaymentSlip(payload);
@@ -67,9 +67,18 @@ function handleCreate(p) {
     const todayCount=rows.filter(function(row){const value=row[0];return value instanceof Date&&Utilities.formatDate(value,Session.getScriptTimeZone(),"yyyy-MM-dd")===today;}).length;
     if(todayCount>=CONFIG.DAILY_ORDER_LIMIT) return json({ok:false,code:"DAILY_LIMIT",error:"วันนี้ร้านรับครบ 20 ออเดอร์แล้ว ขออภัยในความไม่สะดวก"});
     const orderId="RH-"+Utilities.formatDate(now,Session.getScriptTimeZone(),"yyyyMMdd")+"-"+Utilities.getUuid().slice(0,8).toUpperCase();
+    if (area !== "ในหมู่บ้าน/ชุมชนเดียวกัน" && area !== "นอกหมู่บ้าน") return json({ok:false,error:"Invalid delivery area"});
+    const shippingFee = area === "ในหมู่บ้าน/ชุมชนเดียวกัน" ? 8 : 15;
     const subtotal=Math.floor(quantity/7)*100+(quantity%7)*CONFIG.UNIT_PRICE;
-    sheet.appendRow([now,orderId,safeCellText(name),safeCellText(phone),safeCellText(address),safeCellText(area),safeCellText(note),quantity,CONFIG.UNIT_PRICE,subtotal,"",ORDER_STATUSES[0],now]);
-    return json({ok:true,orderId});
+    const total = subtotal + shippingFee;
+    sheet.appendRow([now,orderId,safeCellText(name),safeCellText(phone),safeCellText(address),safeCellText(area),safeCellText(note),quantity,CONFIG.UNIT_PRICE,subtotal,shippingFee,ORDER_STATUSES[0],now]);
+    try {
+      createPaymentRecordForOrder_(orderId, subtotal, shippingFee);
+      return json({ok:true,orderId,shippingFee,total,paymentReady:true});
+    } catch (paymentError) {
+      sheet.deleteRow(sheet.getLastRow());
+      throw paymentError;
+    }
   } finally { lock.releaseLock(); }
 }
 

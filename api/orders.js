@@ -32,7 +32,8 @@ async function notifyTelegram(order) {
     `พื้นที่: ${escapeHtml(order.area)}`,
     "",
     `ค่าสินค้า: <b>${escapeHtml(order.subtotal)} บาท</b>`,
-    "ค่าจัดส่ง: รอยืนยันจากร้าน",
+    `ค่าจัดส่ง: ${escapeHtml(order.shippingFee)} บาท`,
+    `ยอดรวม: ${escapeHtml(order.total)} บาท`,
     "สถานะ: ได้รับคำสั่งซื้อแล้ว"
   ].join("\n");
 
@@ -84,11 +85,16 @@ module.exports = async (req, res) => {
         phone: order.phone,
         area: order.area,
         quantity: order.quantity,
-        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15
+        subtotal: Math.floor(order.quantity / 7) * 100 + (order.quantity % 7) * 15,
+        shippingFee: result.shippingFee,
+        total: result.total
       });
 
       return res.status(201).json({
         orderId: result.orderId,
+        shippingFee: result.shippingFee,
+        total: result.total,
+        paymentReady: Boolean(result.paymentReady),
         notificationSent: notification.sent
       });
     }
