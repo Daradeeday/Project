@@ -16,8 +16,8 @@ async function callSheet(payload) {
 
 async function notifyOrderConfirmed(result) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return false;
+  const chatIds = [...new Set([process.env.TELEGRAM_CHAT_ID, process.env.TELEGRAM_CHAT_ID_2].map((id) => String(id || "").trim()).filter(Boolean))];
+  if (!token || !chatIds.length) return false;
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"]/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
   }[ch]));
@@ -38,13 +38,16 @@ async function notifyOrderConfirmed(result) {
     "สถานะ: " + escapeHtml(result.orderStatus || "กำลังเตรียมสินค้า")
   ].join("\n");
   try {
-    const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" })
-    });
-    const data = await response.json();
-    return Boolean(response.ok && data.ok);
+    const results = await Promise.all(chatIds.map(async (chatId) => {
+      const response = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" })
+      });
+      const data = await response.json();
+      return Boolean(response.ok && data.ok);
+    }));
+    return results.every(Boolean);
   } catch (error) {
     console.error("Telegram order confirmation notification failed:", error && error.name);
     return false;
