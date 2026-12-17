@@ -137,6 +137,13 @@ module.exports = async (req, res) => {
   }
 
   try {
+    if (body.action === "updatePayment" && body.state === "PAID") {
+      const currentPayments = await callSheet({ action: "adminListPayments" });
+      const currentPayment = (currentPayments.payments || []).find(item => item.paymentId === payload.paymentId);
+      if (!currentPayments.ok || !currentPayment || currentPayment.state !== "SLIP_SUBMITTED") {
+        return res.status(409).json({ error: "ยืนยันรับเงินได้เฉพาะรายการที่ลูกค้าส่งสลิปแล้วเท่านั้น" });
+      }
+    }
     const result = await callSheet(payload);
     if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกไม่สำเร็จ" });
     if (body.action === "updatePayment" && body.state === "PAID" && result.confirmedNow) {
