@@ -63,6 +63,13 @@ module.exports = async (req, res) => {
       return res.status(400).json({ error: "ไม่มีข้อมูลที่ต้องการแก้ไข" });
     }
     try {
+      if (payload.status === "กำลังเตรียมสินค้า") {
+        const paymentData = await callSheet({ action: "adminListPayments" });
+        const paid = (paymentData.payments || []).some(payment => payment.orderId === orderId && payment.state === "PAID");
+        if (!paymentData.ok || !paid) {
+          return res.status(409).json({ error: "เริ่มเตรียมสินค้าได้หลังยืนยันรับชำระเงินแล้วเท่านั้น" });
+        }
+      }
       const result = await callSheet(payload);
       if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกไม่สำเร็จ" });
       return res.status(200).json({ ok: true });
