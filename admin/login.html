@@ -11,7 +11,7 @@
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:min(100%,420px);background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 12px 40px #754a1812}
 .logo{text-align:center;font-size:42px}h1{text-align:center;font-size:25px;margin:8px 0}p{color:var(--muted);text-align:center;font-size:14px}
-label{display:block;font-weight:700;margin:22px 0 8px}input{width:100%;padding:14px;border:2px solid var(--line);border-radius:12px;font:inherit}
+label{display:block;font-weight:700;margin:22px 0 8px}input{width:100%;padding:14px;border:2px solid var(--line);border-radius:12px;font:inherit}input:focus-visible,button:focus-visible{outline:3px solid #789078;outline-offset:3px}.password-wrap{display:flex;gap:8px;align-items:stretch}.password-wrap input{min-width:0}.toggle-password{width:auto;min-width:84px;margin:0;padding:0 12px;background:#e8ede6;color:#34483d;font-size:13px}
 button{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--brown);color:#fff;font:inherit;font-weight:800;cursor:pointer}
 button:disabled{opacity:.65;cursor:wait}.message{min-height:24px;color:#a33;text-align:center;font-size:14px;margin-top:12px}
 </style>
@@ -41,7 +41,7 @@ body{background:var(--rinda-cream)!important;color:var(--rinda-ink)}
 <p>ระบบสำหรับเจ้าของร้านเท่านั้น</p>
 <form id="login">
 <label for="password">รหัสผ่านผู้ดูแล</label>
-<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+<div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"><button class="toggle-password" id="togglePassword" type="button" aria-pressed="false">แสดงรหัสผ่าน</button></div>
 <button id="submit" type="submit">เข้าสู่ระบบ</button>
 <div class="message" id="message" role="status" aria-live="polite"></div>
 </form>
@@ -49,7 +49,7 @@ body{background:var(--rinda-cream)!important;color:var(--rinda-ink)}
 <script>
 const form=document.getElementById("login");
 const button=document.getElementById("submit");
-const message=document.getElementById("message");
+const message=document.getElementById("message");const password=document.getElementById("password");const togglePassword=document.getElementById("togglePassword");togglePassword.addEventListener("click",()=>{const visible=password.type==="password";password.type=visible?"text":"password";togglePassword.textContent=visible?"ซ่อนรหัสผ่าน":"แสดงรหัสผ่าน";togglePassword.setAttribute("aria-pressed",String(visible));});
 form.addEventListener("submit",async event=>{
   event.preventDefault();
   button.disabled=true;button.textContent="กำลังตรวจสอบ…";message.textContent="";
@@ -68,8 +68,8 @@ function showLoader(message){if(!loader)return;const t=document.getElementById("
 function hideLoader(){if(loader)loader.classList.add("is-hidden")}
 function toast(message,type="success",title){if(!stack)return;const item=document.createElement("div");item.className="rinda-toast "+(type==="error"?"error":"");item.innerHTML='<div class="rinda-toast-icon">'+(type==="error"?'♡':'♥')+'</div><div><strong></strong><span></span></div>';item.querySelector("strong").textContent=title||(type==="error"?"เกิดข้อผิดพลาด":"เรียบร้อยแล้ว");item.querySelector("span").textContent=String(message||"");stack.appendChild(item);setTimeout(()=>{item.style.opacity="0";item.style.transform="translateY(-8px)";setTimeout(()=>item.remove(),260)},3800)}
 window.RindaUI={loading:showLoader,hide:hideLoader,toast};
-const nativeAlert=window.alert.bind(window);window.alert=(message)=>toast(message,"error","แจ้งเตือน");
-const nativeFetch=window.fetch.bind(window);window.fetch=async(...args)=>{active++;clearTimeout(hideTimer);showLoader("กำลังเชื่อมต่อข้อมูล…");try{const response=await nativeFetch(...args);const method=String(args[1]?.method||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD"&&response.ok)toast("ระบบบันทึกข้อมูลเรียบร้อยแล้ว","success");else if(method!=="GET"&&method!=="HEAD"&&!response.ok)toast("ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบแล้วลองอีกครั้ง","error");return response}catch(error){toast(error?.message||"ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่","error");throw error}finally{active=Math.max(0,active-1);if(active===0)hideTimer=setTimeout(hideLoader,220)}};
+
+
 if(document.readyState==="complete")setTimeout(hideLoader,500);else window.addEventListener("load",()=>setTimeout(hideLoader,350),{once:true});
 setTimeout(()=>{if(active===0)hideLoader()},3500);
 })();
