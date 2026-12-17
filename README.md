@@ -86,3 +86,11 @@ The current branch's GitHub Actions test workflow has reported failures in recen
 The owner dashboard links to `/admin/inventory.html`. The page uses the authenticated `/api/admin/operations` route to list ingredients, set opening balances, add ingredients, and record stock movements. Opening balances are also written to `StockMovements` as `ADJUSTMENT_IN` entries with reference `OPENING-STOCK`.
 
 Before use, install the matching `google-apps-script/OperationalSheets.gs` alongside the integrated test `ProductionCode.gs` in a **copy** of the spreadsheet and Apps Script project. Configure the Preview environment with the test Apps Script URL and a dedicated API key. Do not paste this reference build over the live hardened Apps Script project. The opening-stock button only inserts known purchase items missing from the inventory; it can be retried safely after a partial failure. Packaging items without confirmed pack counts and recipe ingredients without purchase prices are intentionally not seeded.
+
+## Current Apps Script file set for the commerce-suite preview
+
+For the current feature-branch preview, create a **separate test Apps Script project** and add only these two source files:
+- `ProductionCode.gs` — order creation/tracking, owner order actions, and dispatch for inventory/payment actions.
+- `OperationalSheets.gs` — persistent Ingredients, StockMovements, and Payments handlers.
+
+Do not add the legacy `Code.gs` template or `AdminExtensions.gs`; they contain overlapping global functions/constants and are not part of this integrated set. The API dispatch in `ProductionCode.gs` must include `adminListPayments` and call the operational handlers directly. Configure Script Properties `SHEET_ID` and `ORDER_API_KEY` on the test project, then deploy as a Web App. Keep the existing live project and spreadsheet unchanged until all storefront, order tracking, owner dashboard, inventory and payment-ledger tests pass. This pair does not by itself establish that payment-slip upload, PromptPay or other separately deployed integrations are configured.
