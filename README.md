@@ -80,3 +80,9 @@ The Vercel route `/api/admin/operations` requires the signed owner session and s
 **Not yet customer-payment complete:** PromptPay QR payload generation/display, customer slip upload to private Drive storage, customer slip-submission endpoint, and customer-facing payment status are not included. Inventory persistence is implemented at the ingredient/stock-movement level; recipe authoring, production batches, and automatic ingredient consumption are not yet included. Do not accept real customer payments or rely on this branch for production inventory until those parts and end-to-end tests are complete.
 
 The current branch's GitHub Actions test workflow has reported failures in recent runs; a completed green run is still required before release. The production Apps Script and Vercel deployment have not been changed by these branch commits.
+
+## Owner inventory page (feature branch)
+
+The owner dashboard links to `/admin/inventory.html`. The page uses the authenticated `/api/admin/operations` route to list ingredients, set opening balances, add ingredients, and record stock movements. Opening balances are also written to `StockMovements` as `ADJUSTMENT_IN` entries with reference `OPENING-STOCK`.
+
+Before use, install the matching `google-apps-script/OperationalSheets.gs` alongside the integrated test `ProductionCode.gs` in a **copy** of the spreadsheet and Apps Script project. Configure the Preview environment with the test Apps Script URL and a dedicated API key. Do not paste this reference build over the live hardened Apps Script project. The opening-stock button only inserts known purchase items missing from the inventory; it can be retried safely after a partial failure. Packaging items without confirmed pack counts and recipe ingredients without purchase prices are intentionally not seeded.
