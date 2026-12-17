@@ -205,11 +205,7 @@ function createPaymentRecordForOrder_(orderId, subtotal, shippingFee) {
   return { paymentId, orderId, subtotal, shippingFee, total:subtotal+shippingFee, state:"PENDING_PAYMENT" };
 }
 
-/**
- * Customer payment actions. Requires OperationalSheets.gs.
- * Configure PAYMENT_SLIP_FOLDER_ID in Apps Script Script Properties.
- * The Drive folder must remain private; do not enable link sharing.
- */
+/** Customer payment actions. Slip files are stored in the shop owner Telegram chat. */
 function paymentSheetWithExpiry_() {
   const sheet = getOperationalSheet_("Payments");
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(v => String(v).trim());
@@ -254,12 +250,10 @@ function customerSubmitSlip(p) {
   const orderId = String(p.orderId || "").trim().toUpperCase();
   const phone = normalizePhone(p.phone);
   const mime = String(p.mimeType || "");
-  const pathname = String(p.blobPathname || "");
+  const telegramFileId = String(p.telegramFileId || "").trim();
   if (!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId) || !/^0[0-9]{9}$/.test(phone)) return json({ok:false,error:"ข้อมูลคำสั่งซื้อไม่ถูกต้อง"});
   if (["image/jpeg","image/png","application/pdf"].indexOf(mime) === -1) return json({ok:false,error:"ชนิดไฟล์สลิปไม่รองรับ"});
-  if (!/^payment-slips\/[A-Za-z0-9._/-]+$/.test(pathname) || pathname.indexOf("..") !== -1) return json({ok:false,error:"ข้อมูลไฟล์สลิปไม่ถูกต้อง"});
-  const extension = mime === "image/jpeg" ? ".jpg" : mime === "image/png" ? ".png" : ".pdf";
-  if (!pathname.toLowerCase().endsWith(extension)) return json({ok:false,error:"นามสกุลไฟล์ไม่ตรงกับชนิดไฟล์"});
+  if (!/^[A-Za-z0-9_-]{20,512}$/.test(telegramFileId)) return json({ok:false,error:"ข้อมูลอ้างอิงไฟล์ Telegram ไม่ถูกต้อง"});
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) return json({ok:false,error:"ระบบกำลังประมวลผลรายการอื่น กรุณาลองใหม่"});
   try {
@@ -276,7 +270,7 @@ function customerSubmitSlip(p) {
       if (String(rows[i][1]) === orderId && String(rows[i][5]) === "PENDING_PAYMENT") { target = i + 2; break; }
     }
     if (target < 0) return json({ok:false,error:"สถานะการชำระเงินเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่"});
-    sheet.getRange(target,7).setValue(pathname);
+    sheet.getRange(target,7).setValue("TG:" + telegramFileId);
     sheet.getRange(target,6).setValue("SLIP_SUBMITTED");
     sheet.getRange(target,9).setValue(new Date());
     SpreadsheetApp.flush();
@@ -297,6 +291,11 @@ function adminGetPaymentSlip(p) {
     if (String(rows[i][0]) !== paymentId) continue;
     const slipRef = String(rows[i][6] || "");
     if (String(rows[i][5]) !== "SLIP_SUBMITTED" || !slipRef) return json({ok:false,error:"Slip not available"});
+    if (slipRef.indexOf("TG:") === 0) {
+      const telegramFileId = slipRef.slice(3);
+      const mimeType = /\\.png$/i.test(String(rows[i][6])) ? "image/png" : "application/octet-stream";
+      return json({ok:true,telegramFileId,mimeType:"application/octet-stream"});
+    }
     if (slipRef.indexOf("payment-slips/") === 0) {
       const mimeType = /\.png$/i.test(slipRef) ? "image/png" : /\.pdf$/i.test(slipRef) ? "application/pdf" : "image/jpeg";
       return json({ok:true,blobPathname:slipRef,mimeType});
