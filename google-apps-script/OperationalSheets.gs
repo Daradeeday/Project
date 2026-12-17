@@ -251,36 +251,73 @@ function customerPaymentInfo(p) {
   return json({ok:false,error:"ร้านยังไม่ได้สร้างรายการชำระเงิน"});
 }
 function customerSubmitSlip(p) {
-  const info = customerPaymentInfo({orderId:p.orderId,phone:p.phone});
-  const parsed = JSON.parse(info.getContent());
-  if (!parsed.ok) return json({ok:false,error:parsed.error||"ไม่พบรายการชำระเงิน"});
-  if (parsed.payment.state !== "PENDING_PAYMENT") return json({ok:false,error:"รายการนี้ไม่อยู่ในสถานะที่ส่งสลิปได้"});
-  if (parsed.payment.expiresAt && Date.now() >= new Date(parsed.payment.expiresAt).getTime()) return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
-  const mime=String(p.mimeType||"");
-  if (["image/jpeg","image/png","application/pdf"].indexOf(mime)===-1) return json({ok:false,error:"Unsupported file type"});
-  const encoded=String(p.base64||"");
-  if (!encoded || encoded.length > 5*1024*1024) return json({ok:false,error:"File too large"});
-  const folderId=PropertiesService.getScriptProperties().getProperty("PAYMENT_SLIP_FOLDER_ID");
-  if (!folderId) return json({ok:false,error:"Payment slip storage is not configured"});
-  const lock=LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
+  let stage = "PAYMENT_LOOKUP";
+  let createdFile = null;
+  const lock = LockService.getScriptLock();
+  let locked = false;
   try {
-    const sheet=paymentSheetWithExpiry_(), last=sheet.getLastRow(), rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
-    let target=-1;
-    for(let i=rows.length-1;i>=0;i--) if(String(rows[i][1])===String(p.orderId) && String(rows[i][5])==="PENDING_PAYMENT"){target=i+2;break;}
-    if(target<0) return json({ok:false,error:"Payment state changed; refresh and try again"});
-    const bytes=Utilities.base64Decode(encoded);
-    const expected=mime==="image/jpeg"?[0xFF,0xD8,0xFF]:mime==="image/png"?[0x89,0x50,0x4E,0x47]:[0x25,0x50,0x44,0x46];
-    if(expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
-    const blob=Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
-    const file=DriveApp.getFolderById(folderId).createFile(blob);
-    // The file inherits the private folder permissions; avoid changing sharing here.
-    sheet.getRange(target,7).setValue(file.getId());
+    const info = customerPaymentInfo({orderId:p.orderId,phone:p.phone});
+    const parsed = JSON.parse(info.getContent());
+    if (!parsed.ok) return json({ok:false,error:parsed.error||"ไม่พบรายการชำระเงิน"});
+    if (parsed.payment.state !== "PENDING_PAYMENT") return json({ok:false,error:"รายการนี้ไม่อยู่ในสถานะที่ส่งสลิปได้"});
+    if (parsed.payment.expiresAt && Date.now() >= new Date(parsed.payment.expiresAt).getTime()) return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
+
+    const mime = String(p.mimeType||"");
+    if (["image/jpeg","image/png","application/pdf"].indexOf(mime) === -1) return json({ok:false,error:"Unsupported file type"});
+    const encoded = String(p.base64||"");
+    if (!encoded || encoded.length > 5*1024*1024) return json({ok:false,error:"File too large"});
+    const folderId = PropertiesService.getScriptProperties().getProperty("PAYMENT_SLIP_FOLDER_ID");
+    if (!folderId) return json({ok:false,error:"Payment slip storage is not configured"});
+
+    stage = "PAYMENT_LOCK";
+    if (!lock.tryLock(10000)) return json({ok:false,error:"Please try again"});
+    locked = true;
+
+    stage = "PAYMENT_ROW_LOOKUP";
+    const sheet = paymentSheetWithExpiry_();
+    const last = sheet.getLastRow();
+    if (last < 2) return json({ok:false,error:"ไม่พบรายการชำระเงินในชีต"});
+    const rows = sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
+    let target = -1;
+    for (let i=rows.length-1;i>=0;i--) {
+      if (String(rows[i][1])===String(p.orderId) && String(rows[i][5])==="PENDING_PAYMENT") { target=i+2; break; }
+    }
+    if (target < 0) return json({ok:false,error:"Payment state changed; refresh and try again"});
+
+    stage = "FILE_DECODE";
+    const bytes = Utilities.base64Decode(encoded);
+    const expected = mime==="image/jpeg" ? [0xFF,0xD8,0xFF] : mime==="image/png" ? [0x89,0x50,0x4E,0x47] : [0x25,0x50,0x44,0x46];
+    if (expected.some((b,i)=>(bytes[i] & 0xFF)!==b)) return json({ok:false,error:"File content does not match its type"});
+    const blob = Utilities.newBlob(bytes,mime,String(p.fileName||"slip").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,80));
+
+    stage = "DRIVE_FILE_CREATE";
+    const folder = DriveApp.getFolderById(folderId);
+    createdFile = folder.createFile(blob);
+
+    stage = "PAYMENT_ROW_SAVE";
+    sheet.getRange(target,7).setValue(createdFile.getId());
     sheet.getRange(target,6).setValue("SLIP_SUBMITTED");
     sheet.getRange(target,9).setValue(new Date());
     SpreadsheetApp.flush();
+
     return json({ok:true,state:"SLIP_SUBMITTED"});
-  } finally { lock.releaseLock(); }
+  } catch (error) {
+    console.error("customerSubmitSlip failed at " + stage + ": " + error);
+    if (createdFile && stage === "PAYMENT_ROW_SAVE") {
+      try { createdFile.setTrashed(true); } catch (cleanupError) { console.error("Slip cleanup failed"); }
+    }
+    const messages = {
+      PAYMENT_LOOKUP: "ตรวจสอบรายการชำระเงินไม่สำเร็จ (PAYMENT_LOOKUP_FAILED)",
+      PAYMENT_LOCK: "ระบบกำลังประมวลผลรายการอื่น กรุณาลองใหม่ (PAYMENT_LOCK_FAILED)",
+      PAYMENT_ROW_LOOKUP: "อ่านข้อมูลรายการชำระเงินจากชีตไม่สำเร็จ (PAYMENT_SHEET_READ_FAILED)",
+      FILE_DECODE: "อ่านไฟล์สลิปไม่สำเร็จ (SLIP_FILE_READ_FAILED)",
+      DRIVE_FILE_CREATE: "บันทึกไฟล์สลิปใน Google Drive ไม่สำเร็จ (SLIP_DRIVE_WRITE_FAILED)",
+      PAYMENT_ROW_SAVE: "บันทึกสถานะสลิปลงชีตไม่สำเร็จ (PAYMENT_SHEET_SAVE_FAILED)"
+    };
+    return json({ok:false,error:messages[stage]||"ส่งสลิปไม่สำเร็จ (SLIP_SUBMIT_FAILED)"});
+  } finally {
+    if (locked) lock.releaseLock();
+  }
 }
 
 function adminGetPaymentSlip(p) {
