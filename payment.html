@@ -36,7 +36,7 @@ async function load(){
   if(m.promptpay)h+="<div class='qr'><h3>สแกนจ่าย PromptPay</h3><img alt='PromptPay QR' src='"+m.promptpay.qrDataUrl+"'><p class='muted'>ตรวจสอบชื่อผู้รับและยอดเงินในแอปธนาคารก่อนยืนยัน</p></div>";
   if(m.bankTransfer)h+="<div class='notice'><h3>โอนผ่านธนาคาร</h3><p>"+esc(m.bankTransfer.bankName)+"</p><p>ชื่อบัญชี "+esc(m.bankTransfer.accountName)+"</p><p>เลขบัญชี "+esc(m.bankTransfer.accountNumber)+"</p></div>";
   if(!m.promptpay&&!m.bankTransfer)h+="<div class='notice'>ร้านยังไม่ได้ตั้งค่าช่องทางรับชำระ กรุณาติดต่อร้าน</div>";
-  h+="<form id='slipForm'><div class='field'><label for='slip'>แนบสลิป (JPG, PNG หรือ PDF ไม่เกิน 3.5 MB)</label><input id='slip' type='file' accept='image/jpeg,image/png,application/pdf' required></div><button>ส่งหลักฐานการโอน</button></form>";
+  if(m.promptpay||m.bankTransfer)h+="<form id='slipForm'><div class='field'><label for='slip'>แนบสลิป (JPG, PNG หรือ PDF ไม่เกิน 3 MB)</label><input id='slip' type='file' accept='image/jpeg,image/png,application/pdf' required></div><button>ส่งหลักฐานการโอน</button></form>";
  }else if(p.state==="SLIP_SUBMITTED")h+="<div class='success'>ได้รับหลักฐานแล้ว รอร้านตรวจสอบยอดเงินจริง</div>";
  else if(p.state==="PAID")h+="<div class='success'>ร้านยืนยันรับชำระเงินแล้ว ขอบคุณครับ</div>";
  else if(p.state==="EXPIRED")h+="<div class='notice'>รายการชำระเงินหมดอายุแล้ว กรุณาติดต่อร้านเพื่อขอรายการใหม่</div>";
