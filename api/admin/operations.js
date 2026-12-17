@@ -1,3 +1,4 @@
+const { get } = require("@vercel/blob");
 const { verifySession, getCookie, isSameOrigin } = require("../../lib/admin-auth");
 
 const SHEET_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
@@ -99,6 +100,21 @@ module.exports = async (req, res) => {
   try {
     const result = await callSheet(payload);
     if (!result.ok) return res.status(400).json({ error: result.error || "บันทึกไม่สำเร็จ" });
+    if (body.action === "getPaymentSlip" && result.blobPathname) {
+      const blob = await get(result.blobPathname, { access: "private" });
+      if (!blob || blob.statusCode !== 200 || !blob.stream) {
+        return res.status(404).json({ error: "ไม่พบไฟล์สลิปในพื้นที่จัดเก็บ" });
+      }
+      const chunks = [];
+      for await (const chunk of blob.stream) chunks.push(Buffer.from(chunk));
+      const bytes = Buffer.concat(chunks);
+      if (bytes.length > 3 * 1024 * 1024) return res.status(413).json({ error: "ไฟล์สลิปใหญ่เกินกำหนด" });
+      return res.status(200).json({
+        ok: true,
+        mimeType: result.mimeType || blob.blob.contentType || "application/octet-stream",
+        base64: bytes.toString("base64")
+      });
+    }
     return res.status(200).json(result);
   } catch {
     return res.status(503).json({ error: "บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่" });
