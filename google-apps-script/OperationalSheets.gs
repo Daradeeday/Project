@@ -155,7 +155,7 @@ function adminUpdatePayment(p) {
     for(let i=0;i<rows.length;i++) if(String(rows[i][0])===paymentId) { target=i+2; current=String(rows[i][5]); orderId=String(rows[i][1]); break; }
     if(target===-1) return json({ok:false,error:"Payment not found"});
     if(current==="PAID" && nextState==="PAID") return json({ok:true,state:"PAID",alreadyConfirmed:true,confirmedNow:false,orderId});
-    const transitions = { PENDING_PAYMENT:["PAID","EXPIRED"], SLIP_SUBMITTED:["PAID","REJECTED","EXPIRED"], REJECTED:["EXPIRED"] };
+    const transitions = { PENDING_PAYMENT:["EXPIRED"], SLIP_SUBMITTED:["PAID","REJECTED","EXPIRED"], REJECTED:["EXPIRED"] };
     if(!transitions[current] || transitions[current].indexOf(nextState)===-1) return json({ok:false,error:"Payment state transition not allowed"});
 
     let orderName="", quantity=0, orderStatus="", orderRow=null;
