@@ -113,7 +113,7 @@ module.exports = async (req, res) => {
       if (bytes.length > 3 * 1024 * 1024) return res.status(413).json({ error: "ไฟล์สลิปใหญ่เกินกำหนด" });
       return res.status(200).json({
         ok: true,
-        mimeType: result.mimeType || fileResponse.headers.get("content-type") || "application/octet-stream",
+        mimeType: fileResponse.headers.get("content-type") || result.mimeType || "application/octet-stream",
         base64: bytes.toString("base64")
       });
     }
