@@ -266,7 +266,7 @@ function customerStageSlip(p) {
   const bytes=Utilities.base64Decode(base64);
   if(!bytes.length||bytes.length>3*1024*1024)return json({ok:false,error:"ไฟล์ต้องไม่เกิน 3 MB"});
   const sig={"image/jpeg":[255,216,255],"image/png":[137,80,78,71],"application/pdf":[37,80,68,70]}[mime];
-  if(!sig.every((v,i)=>bytes[i]===v))return json({ok:false,error:"ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์"});
+  if(!sig.every((v,i)=>(bytes[i]&255)===v))return json({ok:false,error:"ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์"});
   const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return json({ok:false,error:"ระบบกำลังประมวลผล กรุณาลองใหม่"});
   try{
     const info=JSON.parse(customerPaymentInfo({orderId,phone}).getContent());
