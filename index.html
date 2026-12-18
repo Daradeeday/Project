@@ -72,7 +72,79 @@ body{background:var(--rinda-cream)!important;color:var(--rinda-ink)}
 @media(prefers-reduced-motion:reduce){.newyear-banner:before,.newyear-banner:after,.newyear-modal-card:before,.newyear-sparkle{animation:none!important}.newyear-modal,.newyear-modal-card{transition:none!important}}
 
 .product-list{display:grid;gap:10px;margin:8px 0 18px}.product-option{display:flex;align-items:center;gap:12px;padding:13px;background:#fbf8f2;border:1px solid #e2e7de;border-radius:12px}.product-option .product-cookie{width:52px;height:52px;flex:0 0 52px;font-size:25px}.product-option-copy{flex:1;min-width:0}.product-option-copy strong{display:block;font-size:15px;line-height:1.4}.product-option-copy span{display:block;font-size:13px;color:#788178}.product-option-copy b{display:block;color:#6d8069;font-size:15px}.product-stepper{display:flex;align-items:center;gap:9px}.product-stepper button{width:34px;height:34px;border:1px solid #d8e0d5;border-radius:8px;background:#fffefa;color:#405747;font-size:21px}.product-stepper strong{min-width:16px;text-align:center;font-size:16px}.cart-summary{font-size:14px;color:#52685a;margin:8px 0}
-.product-thumb{width:72px;height:72px;flex:0 0 72px;object-fit:cover;border-radius:10px;border:1px solid #eadfd5;background:#fff}</style></head><body><div class="rinda-loader" id="rindaLoader" role="status" aria-live="polite"><div class="rinda-loader-card"><div class="rinda-cookie">🍪</div><div class="rinda-loader-title">RINDA HOMEMADE</div><div class="rinda-loader-sub" id="rindaLoaderMessage">กำลังเตรียมความอร่อยให้คุณ…</div><div class="rinda-loader-hearts">♥ ♥ ♥</div></div></div><div class="rinda-toast-stack" id="rindaToastStack" aria-live="polite" aria-atomic="false"></div>
+.product-thumb{width:72px;height:72px;flex:0 0 72px;object-fit:cover;border-radius:10px;border:1px solid #eadfd5;background:#fff}</style><style id="rinda-premium-2026">
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap');
+:root{--rinda-forest:#263c32;--rinda-forest-2:#344f41;--rinda-sage:#819481;--rinda-cream:#f5f5f0;--rinda-paper:#fff;--rinda-line:#e3e7e0;--rinda-ink:#25332b;--rinda-muted:#778279;--rinda-gold:#b68d58;--rinda-shadow:0 18px 50px rgba(37,55,44,.065)}
+html{scroll-behavior:smooth}
+body{font-family:"DM Sans","Noto Sans Thai",system-ui,sans-serif;font-size:15px;line-height:1.7;letter-spacing:0;background:#f5f5f0;color:var(--rinda-ink);-webkit-font-smoothing:antialiased}
+.container{width:min(1080px,calc(100% - 48px))}
+.top{background:rgba(255,255,255,.94);border-bottom:1px solid var(--rinda-line);backdrop-filter:blur(16px)}
+.top-inner{height:82px}
+.brand{gap:14px}.brand img{width:48px;height:48px;border-radius:13px}
+.brand-name{font-family:"DM Sans","Noto Sans Thai",sans-serif;font-size:18px;font-weight:800;letter-spacing:1.8px;color:var(--rinda-forest)}
+.brand-sub{font-size:9px;letter-spacing:3.3px;color:#879187}
+.top-link{padding:10px 16px;border:1px solid var(--rinda-line);border-radius:999px;color:var(--rinda-forest);font-size:13px;font-weight:700;transition:background .2s,border-color .2s}
+.top-link:hover{background:#edf1eb;border-color:#cbd6ca}
+.page{padding:36px 0 64px}
+.welcome{margin:0 auto 30px;text-align:left;max-width:780px}
+.welcome-brand{font-size:10px;letter-spacing:3.4px;font-weight:800;color:var(--rinda-sage)}
+.welcome h1{font-family:"Noto Sans Thai",sans-serif;font-size:clamp(27px,4vw,38px);font-weight:700;letter-spacing:-.8px;line-height:1.35;margin:7px 0;color:var(--rinda-forest)}
+.welcome p{font-size:15px;color:var(--rinda-muted);line-height:1.8}
+.checkout{padding:30px;border-radius:20px;border:1px solid var(--rinda-line);box-shadow:var(--rinda-shadow);background:#fff}
+.checkout-head h2{font-size:16px;font-weight:700;color:var(--rinda-forest);letter-spacing:.1px}
+.progress-track{height:5px;background:#edf0eb;border-radius:99px;margin-top:16px}
+.progress-track div{background:var(--rinda-forest-2);border-radius:99px;transition:width .45s cubic-bezier(.2,.75,.25,1)}
+.stage-instruction{font-size:17px;font-weight:700;color:var(--rinda-forest);margin:22px 0 18px}
+.checkout-steps{gap:8px;margin:0 0 22px}
+.checkout-step{padding:10px 8px;border-radius:9px;background:#f5f6f3;color:#89928a;font-size:12px;font-weight:700}
+.checkout-step.active{background:var(--rinda-forest);color:white}
+.checkout-step.done{background:#e9f0e8;color:#496b50}
+.product-list{display:grid;gap:10px}
+.product-option{padding:13px 15px;border:1px solid #e7ebe5;border-radius:13px;background:#fff;transition:transform .2s,border-color .2s,box-shadow .2s}
+.product-option:hover{transform:translateY(-2px);border-color:#cbd7ca;box-shadow:0 8px 22px rgba(37,55,44,.055)}
+.product-thumb{border:1px solid #edf0eb;border-radius:11px;background:#fafbf8}
+.product-option-copy strong{font-size:14px;font-weight:700;color:#2f4035}
+.product-option-copy span{font-size:12px;color:#89928a}
+.product-option-copy b{font-size:14px;color:var(--rinda-forest-2);font-weight:800}
+.product-stepper button{border-radius:9px;background:#f5f7f3;border-color:#e1e7df;color:var(--rinda-forest);transition:background .18s,transform .18s}
+.product-stepper button:not(:disabled):hover{background:#e8eee6;transform:scale(1.04)}
+.cart-summary{background:#f0f4ef;border:1px solid #e3ebe1;border-radius:10px;color:#425b49;font-size:13px;font-weight:600}
+.total{border-top:1px solid var(--rinda-line);padding:18px 0;color:#58655c;font-size:14px}
+.total strong{font-size:20px;color:var(--rinda-forest);font-weight:800}
+.order-grand-total{background:#eff3ed;border:1px solid #e4ebe2;border-radius:12px;color:var(--rinda-forest)}
+.order-grand-total strong{color:var(--rinda-forest)}
+.field{margin:17px 0}
+.field label{font-size:13px;font-weight:700;color:#3e4d43}
+.field input,.field textarea,.field select{border:1px solid #dfe5dd;border-radius:10px;background:#fff;color:#26352c;min-height:50px;font-size:15px;transition:border-color .2s,box-shadow .2s}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#829783;box-shadow:0 0 0 4px rgba(129,148,129,.13)}
+.primary,.secondary{min-height:50px;border-radius:10px;font-size:14px;font-weight:700;transition:transform .18s,background .18s,box-shadow .18s}
+.primary{background:var(--rinda-forest);box-shadow:0 5px 14px rgba(38,60,50,.12)}
+.primary:hover{background:#3c5949;transform:translateY(-1px);box-shadow:0 8px 20px rgba(38,60,50,.16)}
+.secondary{background:#fff;border-color:#dfe5dd;color:#4e5e52}
+.secondary:hover{background:#f5f7f3}
+.review-box{background:#f7f8f5;border:1px solid #e9ede7;border-radius:12px;padding:18px}
+.review-row{font-size:13px;border-bottom:1px solid #e9ede7;padding:9px 0}
+.review-row:last-child{border-bottom:0}
+.hint{background:#f7f8f5;border:1px solid #e9ede7;border-radius:10px;color:#737f75;font-size:12px}
+.tracking{padding:22px 24px;border:1px solid var(--rinda-line);border-radius:16px;box-shadow:0 8px 28px rgba(37,55,44,.035);background:#fff}
+.tracking summary{font-size:14px;font-weight:700;color:var(--rinda-forest)}
+.tracking p{font-size:13px;color:var(--rinda-muted)}
+.footer{padding:30px 0;color:#879087;font-size:11px;letter-spacing:.2px}
+.rinda-loader-card{border-radius:16px;box-shadow:0 20px 65px rgba(20,35,27,.2)}
+.rinda-cookie{animation:none;border-radius:18px}
+.rinda-loader-hearts{display:none}
+.rinda-toast{border-radius:11px;box-shadow:0 12px 30px rgba(20,35,27,.12);font-family:inherit}
+@media(max-width:700px){
+ .container{width:calc(100% - 28px)}.top-inner{height:70px}.page{padding:25px 0 42px}
+ .welcome{margin-bottom:20px}.welcome h1{font-size:27px}.welcome p{font-size:14px}
+ .checkout{padding:21px 17px;border-radius:15px}.stage-instruction{font-size:16px;margin:18px 0 15px}
+ .product-option{padding:10px;gap:10px}.product-thumb{width:68px;height:68px;flex-basis:68px}
+ .product-stepper{gap:5px}.product-stepper button{width:39px;height:39px}
+ .product-option-copy strong{font-size:13px}.product-option-copy b{font-size:13px}
+ .checkout-step{font-size:11px;padding:9px 3px}.tracking{padding:18px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.product-option,.primary,.secondary,.progress-track div{transition:none!important}}
+</style></head><body><div class="rinda-loader" id="rindaLoader" role="status" aria-live="polite"><div class="rinda-loader-card"><div class="rinda-cookie">🍪</div><div class="rinda-loader-title">RINDA HOMEMADE</div><div class="rinda-loader-sub" id="rindaLoaderMessage">กำลังเตรียมความอร่อยให้คุณ…</div><div class="rinda-loader-hearts">♥ ♥ ♥</div></div></div><div class="rinda-toast-stack" id="rindaToastStack" aria-live="polite" aria-atomic="false"></div>
 <div id="loadingOverlay" class="loading-overlay" role="status" aria-live="polite" aria-hidden="true"><div class="loading-box"><div class="loading-spinner">🍪</div><strong>กำลังส่งคำสั่งซื้อ</strong><p class="muted">กำลังบันทึกรายการของคุณ กรุณารอสักครู่</p></div></div>
 <header class="top"><div class="container top-inner"><a class="brand" href="/"><img src="data:image/webp;base64,UklGRhwFAABXRUJQVlA4IBAFAADwJQCdASq0ALQAP0WexlwwK6ekJdYpkgAoiWVu4XSg56x32v7J9rzdnLz1DjWA4Q2pWwSevVMuFxCLR0/KPQhrUP0aLpua0M+AXR+kszXXDGT13l+99ei/Pkdwza0qhO+koyGAyBeV6v6XJvV/6wHdrbMu4UNjWT2VxfF2NDU4qcrgmZ9PESCzkLiWNGKJeW9DELAtAm3ATd2sAiXJHWf2qAKWZYpX1EzzC5rkwb/TowhZXj0VfWr6N0aWbmb91SE7qaae3Zo2BGT31gi2i/PZX+cZFqcEohJxVGKnXcJlR62rtKIEVJtKeFo98zCYN1whyJsXoD1KaRHPOaPzAskcJiSB0SB66ngskmBvFPmSgQMdwXMKmKss63Rj9zCBGQXDVyaopwFaL5Dizh3UPIW1J3T/DNko2wAA/v4zn3WTbzYMNt+o0sqLjHOkCgBTyrg896knyDo+C6Wt5sebCtTtv7V4NNl5vUX3UwDYdOLgys+4wTRNyTcjano1TumN1S4xTZBKdhKNCSNaWzHww8bl+q1ZKZ4mtfFvc/xJCbAzGveUywHBZvB9+V0GMGSn9T5KV/HYpSjFPKuX6YoOvq8twmcm2l6oFSwIP1pU6DPxgmPodu/BsE6jZPVWY0y9LH2jAVuezmGw/UxZeKTe3HswxE+Nm3oFKDGhCM9KWfutwxAtLbIP2fW5djl2njgSi4NIaMMFm2QUUao6E5DpWA9QiQ9m4DH2lMCSwen4RFe92EgvZcGpnyYpaHZJ32K09MEFO3YE/heedoylwVLa216sTsXoR13AXl+4e3LHFMj+w7evHa1RaCp3d3681+VB+42qCe/B6YA5sMxJduyI8tX0WXFudLQFz/mQXCRyLJjtwW+xoLxvtuzoDXF8Yr5v8ZqTfJEKfEERSYo/gHY2v3HNQy2nzCtJ5rxC/YT6YA0jmKeJa3aMnI6zmQwZNJpz0UWfjnTVm+2Wg9lI/pfaFMk5YHHfvyv+ZV/sZxaoCEmhUyMj5TSp9zBPmSWrt5QVpztc1iOQkf1e2pyoIFzaChhTOZLDZkA/5715hNbRwR8bXUEOXtxGyZk7N32QVxBhHtJtZhTrwA97aec6xIGkr5v6+3DWHrLD2XvfNcK8j/ahTpQ+uq5IpJFOo7DGqgEdIDu7YW6mpEmMmIWRnp/jXRYm3fLzm+S5lWCrwOWHtlIA9sIyaGMNUXlPIHywGSxjI32Zugn8gU12hWuBVFkwCba7vnL0KNBl2sdxs2xr8fl8lwFp96sjBp8bwI0t+3mFZcbOllHtG21yXt07Y5WSqtmBCNlmmIuvFYOpN8N0vx8SA97SJW2HVXWjs74yr7twvdWfXe5Zf7ZIF1vtRzm8w48eUFesRw7jgrR70B31mWBTQdMEQQC295dhOtAZfV/fzoL4JeXRm36vNIGxV5FSNWjpEphftaN99RM3Sagqx3B0pAbuMsQA31uFfwKjxekIluNruX0YidwcGHSGIghEsjXwDLjeD1/yYu/NCdlzu1Bos88FahJfXZwkKx+GHtw652qLwVazh5BEubsLWPLtsuvrbth+l4PeZ36mOqe2MvJJWm5/oDLXWLWBPAhBN3YyheyznjH5fN2/xjjZ7fvHxSZ2UgPpb+KeCKPatAegpWR32Nu+gtCyeA0z36GTYNYZuNQsfM7omWCHvg6stA6YIom5TBA4tuNWxqtCu+e7yg4cBoCsFslILOgILc3jGoAAAAA" alt="RINDA HOMEMADE"><span><span class="brand-name">RINDA</span><small class="brand-sub">H O M E M A D E</small></span></a><a class="top-link" href="#track">ติดตามออเดอร์</a></div></header>
 <main class="container page">
@@ -135,7 +207,7 @@ function hideLoader(){if(loader)loader.classList.add("is-hidden")}
 function toast(message,type="success",title){if(!stack)return;const item=document.createElement("div");item.className="rinda-toast "+(type==="error"?"error":"");item.innerHTML='<div class="rinda-toast-icon">'+(type==="error"?'♡':'♥')+'</div><div><strong></strong><span></span></div>';item.querySelector("strong").textContent=title||(type==="error"?"เกิดข้อผิดพลาด":"เรียบร้อยแล้ว");item.querySelector("span").textContent=String(message||"");stack.appendChild(item);setTimeout(()=>{item.style.opacity="0";item.style.transform="translateY(-8px)";setTimeout(()=>item.remove(),260)},3800)}
 window.RindaUI={loading:showLoader,hide:hideLoader,toast};
 const nativeAlert=window.alert.bind(window);window.alert=(message)=>toast(message,"error","แจ้งเตือน");
-const nativeFetch=window.fetch.bind(window);window.fetch=async(...args)=>{active++;clearTimeout(hideTimer);showLoader("กำลังเชื่อมต่อข้อมูล…");try{const response=await nativeFetch(...args);const method=String(args[1]?.method||"GET").toUpperCase();if(method!=="GET"&&method!=="HEAD"&&response.ok)toast("ระบบบันทึกข้อมูลเรียบร้อยแล้ว","success");else if(method!=="GET"&&method!=="HEAD"&&!response.ok)toast("ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบแล้วลองอีกครั้ง","error");return response}catch(error){toast(error?.message||"ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่","error");throw error}finally{active=Math.max(0,active-1);if(active===0)hideTimer=setTimeout(hideLoader,220)}};
+const nativeFetch=window.fetch.bind(window);window.fetch=async(...args)=>{const method=String(args[1]?.method||"GET").toUpperCase();const showGlobal=method==="GET"||method==="HEAD";if(showGlobal){active++;clearTimeout(hideTimer);showLoader("กำกำลังเชื่อมต่อข้อมูล…")}try{return await nativeFetch(...args)}catch(error){if(showGlobal)toast("ไม่สามารถเชื่อมต่อได้ กรุณาลองใหม่","error");throw error}finally{if(showGlobal){active=Math.max(0,active-1);if(active===0)hideTimer=setTimeout(hideLoader,220)}}};
 if(document.readyState==="complete")setTimeout(hideLoader,500);else window.addEventListener("load",()=>setTimeout(hideLoader,350),{once:true});
 setTimeout(()=>{if(active===0)hideLoader()},3500);
 })();
