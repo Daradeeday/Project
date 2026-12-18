@@ -116,26 +116,24 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const body=req.body||{},orderId=String(body.orderId||"").trim().toUpperCase(),phone=normalizePhone(body.phone);
       if(!validOrderId(orderId)||!/^0[0-9]{9}$/.test(phone))return res.status(400).json({error:"ข้อมูลคำสั่งซื้อไม่ถูกต้อง"});
-      if(body.action==="stage"){
+      if(body.action==="submit"){
+        if(!TELEGRAM_BOT_TOKEN||!TELEGRAM_CHAT_IDS.length)return res.status(503).json({error:"ระบบรับสลิปยังไม่ได้ตั้งค่า Telegram"});
         const mimeType=String(body.mimeType||""),fileName=String(body.fileName||"payment-slip").slice(0,100),base64=String(body.base64||"");
         if(!["image/jpeg","image/png","application/pdf"].includes(mimeType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)||base64.length>4*1024*1024)return res.status(400).json({error:"รองรับ JPG, PNG หรือ PDF ขนาดไม่เกิน 3 MB"});
-        const staged=await callSheet({action:"customerStageSlip",orderId,phone,mimeType,fileName,base64});
-        if(!staged.ok)return res.status(400).json({error:staged.error||"จัดเก็บสลิปไม่สำเร็จ"});
-        return res.status(200).json({ok:true,staged:true});
-      }
-      if(body.action==="confirm"){
-        if(!TELEGRAM_BOT_TOKEN||!TELEGRAM_CHAT_IDS.length)return res.status(503).json({error:"ระบบรับสลิปยังไม่ได้ตั้งค่า Telegram"});
-        const staged=await callSheet({action:"customerGetStagedSlip",orderId,phone});
-        if(!staged.ok)return res.status(400).json({error:staged.error||"ไม่พบสลิปที่รอยืนยัน"});
-        const bytes=Buffer.from(staged.base64||"","base64");
+        const bytes=Buffer.from(base64,"base64");
         if(!bytes.length||bytes.length>3*1024*1024)return res.status(400).json({error:"ไฟล์สลิปไม่ถูกต้อง"});
+        const signatures={"image/jpeg":[0xff,0xd8,0xff],"image/png":[0x89,0x50,0x4e,0x47],"application/pdf":[0x25,0x50,0x44,0x46]}[mimeType];
+        if(!signatures.every((value,index)=>bytes[index]===value))return res.status(400).json({error:"ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์"});
+        const payment=await callSheet({action:"customerPaymentInfo",orderId,phone});
+        if(!payment.ok||payment.payment?.state!=="PENDING_PAYMENT")return res.status(400).json({error:payment.error||"รายการนี้ไม่อยู่ในสถานะที่ส่งสลิปได้"});
+        if(payment.payment.expiresAt&&Date.now()>=new Date(payment.payment.expiresAt).getTime())return res.status(400).json({error:"หมดเวลาชำระเงินแล้ว"});
         let telegram;
-        try{telegram=await sendSlipToTelegram(bytes,staged.mimeType,staged.fileName,orderId)}
+        try{telegram=await sendSlipToTelegram(bytes,mimeType,fileName,orderId)}
         catch(e){return res.status(503).json({error:"ส่งสลิปเข้า Telegram ไม่สำเร็จ กรุณาลองใหม่"})}
         let result;
-        try{result=await callSheet({action:"customerSubmitSlip",orderId,phone,mimeType:staged.mimeType,telegramFileId:telegram.fileId})}
+        try{result=await callSheet({action:"customerSubmitSlip",orderId,phone,mimeType,telegramFileId:telegram.fileId})}
         catch(e){await deleteTelegramMessages(telegram.messages);throw e}
-        if(!result.ok){await deleteTelegramMessages(telegram.messages);return res.status(400).json({error:result.error||"ยืนยันส่งสลิปไม่สำเร็จ"})}
+        if(!result.ok){await deleteTelegramMessages(telegram.messages);return res.status(400).json({error:result.error||"บันทึกสถานะส่งสลิปไม่สำเร็จ"})}
         return res.status(200).json({ok:true,state:result.state});
       }
       return res.status(400).json({error:"ไม่รู้จักคำสั่ง"});
