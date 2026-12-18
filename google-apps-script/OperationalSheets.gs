@@ -256,6 +256,57 @@ function customerPaymentInfo(p) {
   }
   return json({ok:false,error:"ร้านยังไม่ได้สร้างรายการชำระเงิน"});
 }
+
+function customerStageSlip(p) {
+  const orderId=String(p.orderId||"").trim().toUpperCase(), phone=normalizePhone(p.phone);
+  const mime=String(p.mimeType||""), fileName=String(p.fileName||"payment-slip").replace(/[\\\\/:*?"<>|]/g,"_").slice(0,100);
+  const base64=String(p.base64||"");
+  if(!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)||!/^0[0-9]{9}$/.test(phone))return json({ok:false,error:"ข้อมูลคำสั่งซื้อไม่ถูกต้อง"});
+  if(["image/jpeg","image/png","application/pdf"].indexOf(mime)===-1||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)||base64.length>4194304)return json({ok:false,error:"ไฟล์ไม่ถูกต้อง"});
+  const bytes=Utilities.base64Decode(base64);
+  if(!bytes.length||bytes.length>3*1024*1024)return json({ok:false,error:"ไฟล์ต้องไม่เกิน 3 MB"});
+  const sig={"image/jpeg":[255,216,255],"image/png":[137,80,78,71],"application/pdf":[37,80,68,70]}[mime];
+  if(!sig.every((v,i)=>bytes[i]===v))return json({ok:false,error:"ชนิดไฟล์ไม่ตรงกับเนื้อหาไฟล์"});
+  const lock=LockService.getScriptLock();if(!lock.tryLock(10000))return json({ok:false,error:"ระบบกำลังประมวลผล กรุณาลองใหม่"});
+  try{
+    const info=JSON.parse(customerPaymentInfo({orderId,phone}).getContent());
+    if(!info.ok||info.payment.state!=="PENDING_PAYMENT")return json({ok:false,error:"รายการนี้ไม่อยู่ในสถานะที่แนบสลิปได้"});
+    if(info.payment.expiresAt&&Date.now()>=new Date(info.payment.expiresAt).getTime())return json({ok:false,error:"หมดเวลาชำระเงินแล้ว"});
+    const sheet=paymentSheetWithExpiry_(),last=sheet.getLastRow(),rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
+    let target=-1,oldRef="";
+    for(let i=rows.length-1;i>=0;i--)if(String(rows[i][1])===orderId&&String(rows[i][5])==="PENDING_PAYMENT"){target=i+2;oldRef=String(rows[i][6]||"");break;}
+    if(target<0)return json({ok:false,error:"สถานะรายการเปลี่ยนไปแล้ว"});
+    const blob=Utilities.newBlob(bytes,mime,fileName),file=DriveApp.createFile(blob);
+    sheet.getRange(target,7).setValue("DRIVE:"+file.getId());sheet.getRange(target,9).setValue(new Date());SpreadsheetApp.flush();
+    if(oldRef.indexOf("DRIVE:")===0){try{DriveApp.getFileById(oldRef.slice(6)).setTrashed(true)}catch(e){}}
+    return json({ok:true,staged:true});
+  }catch(e){console.error("customerStageSlip failed:",e&&e.name);return json({ok:false,error:"จัดเก็บสลิปชั่วคราวไม่สำเร็จ"});}
+  finally{lock.releaseLock();}
+}
+function customerGetStagedSlip(p) {
+  const orderId=String(p.orderId||"").trim().toUpperCase(),phone=normalizePhone(p.phone);
+  if(!/^RH-[0-9]{8}-[A-F0-9]{8}$/.test(orderId)||!/^0[0-9]{9}$/.test(phone))return json({ok:false,error:"ข้อมูลคำสั่งซื้อไม่ถูกต้อง"});
+  const info=JSON.parse(customerPaymentInfo({orderId,phone}).getContent());
+  if(!info.ok||info.payment.state!=="PENDING_PAYMENT")return json({ok:false,error:"ไม่พบสลิปที่รอยืนยัน"});
+  const sheet=paymentSheetWithExpiry_(),last=sheet.getLastRow(),rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
+  for(let i=rows.length-1;i>=0;i--)if(String(rows[i][1])===orderId&&String(rows[i][5])==="PENDING_PAYMENT"){
+    const ref=String(rows[i][6]||"");if(ref.indexOf("DRIVE:")!==0)return json({ok:false,error:"กรุณาแนบสลิปก่อนยืนยัน"});
+    const file=DriveApp.getFileById(ref.slice(6)),blob=file.getBlob();
+    return json({ok:true,mimeType:blob.getContentType(),fileName:file.getName(),base64:Utilities.base64Encode(blob.getBytes())});
+  }
+  return json({ok:false,error:"ไม่พบสลิปที่รอยืนยัน"});
+}
+function customerDiscardStagedSlip(p) {
+  const orderId=String(p.orderId||"").trim().toUpperCase(),phone=normalizePhone(p.phone);
+  const info=JSON.parse(customerPaymentInfo({orderId,phone}).getContent());
+  if(!info.ok)return json({ok:false});
+  const sheet=paymentSheetWithExpiry_(),last=sheet.getLastRow(),rows=sheet.getRange(2,1,last-1,sheet.getLastColumn()).getValues();
+  for(let i=rows.length-1;i>=0;i--)if(String(rows[i][1])===orderId&&String(rows[i][5])==="PENDING_PAYMENT"){
+    const ref=String(rows[i][6]||"");if(ref.indexOf("DRIVE:")===0){try{DriveApp.getFileById(ref.slice(6)).setTrashed(true)}catch(e){}}
+    sheet.getRange(i+2,7).clearContent();return json({ok:true});
+  }return json({ok:false});
+}
+
 function customerSubmitSlip(p) {
   const orderId = String(p.orderId || "").trim().toUpperCase();
   const phone = normalizePhone(p.phone);
@@ -280,7 +331,9 @@ function customerSubmitSlip(p) {
       if (String(rows[i][1]) === orderId && String(rows[i][5]) === "PENDING_PAYMENT") { target = i + 2; break; }
     }
     if (target < 0) return json({ok:false,error:"สถานะการชำระเงินเปลี่ยนไปแล้ว กรุณาโหลดหน้าใหม่"});
+    const priorRef=String(sheet.getRange(target,7).getValue()||"");
     sheet.getRange(target,7).setValue("TG:" + telegramFileId);
+    if(priorRef.indexOf("DRIVE:")===0){try{DriveApp.getFileById(priorRef.slice(6)).setTrashed(true)}catch(e){}}
     sheet.getRange(target,6).setValue("SLIP_SUBMITTED");
     sheet.getRange(target,9).setValue(new Date());
     SpreadsheetApp.flush();
