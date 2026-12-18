@@ -32,6 +32,9 @@ function doPost(e) {
       case "adminListPayments": return adminListPayments();
       // Customer payment actions (merged into OperationalSheets.gs)
       case "customerPaymentInfo": return customerPaymentInfo(payload);
+      case "customerStageSlip": return customerStageSlip(payload);
+      case "customerGetStagedSlip": return customerGetStagedSlip(payload);
+      case "customerDiscardStagedSlip": return customerDiscardStagedSlip(payload);
       case "customerSubmitSlip": return customerSubmitSlip(payload);
       case "adminGetPaymentSlip": return adminGetPaymentSlip(payload);
       // FinanceExtensions.gs actions
