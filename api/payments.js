@@ -13,22 +13,28 @@ async function sendSlipToTelegram(bytes, mimeType, fileName, orderId) {
   if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_IDS.length) {
     throw new Error("Telegram storage is not configured");
   }
-  const results = await Promise.all(TELEGRAM_CHAT_IDS.map(async (chatId) => {
-    const form = new FormData();
-    form.append("chat_id", chatId);
-    form.append("caption", "RINDA HOMEMADE - หลักฐานการชำระเงิน\\nออเดอร์: " + orderId);
-    form.append("document", new Blob([bytes], { type: mimeType }), fileName || "payment-slip");
-    const response = await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendDocument", {
-      method: "POST",
-      body: form
-    });
-    const data = await response.json();
-    if (!response.ok || !data.ok || !data.result?.document?.file_id) {
-      console.error("Telegram sendDocument failed:", data && data.error_code);
-      throw new Error("Telegram could not store the slip for every admin");
+  const results = [];
+  try {
+    for (const chatId of TELEGRAM_CHAT_IDS) {
+      const form = new FormData();
+      form.append("chat_id", chatId);
+      form.append("caption", "RINDA HOMEMADE - หลักฐานการชำระเงิน\\nออเดอร์: " + orderId);
+      form.append("document", new Blob([bytes], { type: mimeType }), fileName || "payment-slip");
+      const response = await fetch("https://api.telegram.org/bot" + TELEGRAM_BOT_TOKEN + "/sendDocument", {
+        method: "POST",
+        body: form
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok || !data.result?.document?.file_id) {
+        console.error("Telegram sendDocument failed:", data && data.error_code);
+        throw new Error("Telegram could not store the slip for every admin");
+      }
+      results.push({ fileId: data.result.document.file_id, chatId, messageId: data.result.message_id });
     }
-    return { fileId: data.result.document.file_id, chatId, messageId: data.result.message_id };
-  }));
+  } catch (error) {
+    await deleteTelegramMessages(results.map(({ chatId, messageId }) => ({ chatId, messageId })));
+    throw error;
+  }
   return {
     fileId: results[0].fileId,
     messages: results.map(({ chatId, messageId }) => ({ chatId, messageId }))
