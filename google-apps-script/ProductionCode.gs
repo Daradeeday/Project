@@ -69,9 +69,15 @@ function handleCreate(p) {
     const orderId="RH-"+Utilities.formatDate(now,Session.getScriptTimeZone(),"yyyyMMdd")+"-"+Utilities.getUuid().slice(0,8).toUpperCase();
     if (area !== "ในหมู่บ้าน/ชุมชนเดียวกัน" && area !== "นอกหมู่บ้าน") return json({ok:false,error:"Invalid delivery area"});
     const shippingFee = area === "ในหมู่บ้าน/ชุมชนเดียวกัน" ? 8 : 15;
-    const subtotal=Math.floor(quantity/7)*100+(quantity%7)*CONFIG.UNIT_PRICE;
+    // The Vercel API validates each product ID and calculates the exact mixed-item subtotal.
+    // Do not apply the legacy flat 15-baht price or 7-item discount here.
+    const subtotal = Number(p.subtotal);
+    if (!Number.isSafeInteger(subtotal) || subtotal < quantity * 10 || subtotal > quantity * 15) {
+      return json({ok:false,error:"Invalid product subtotal"});
+    }
+    const unitPrice = subtotal / quantity;
     const total = subtotal + shippingFee;
-    sheet.appendRow([now,orderId,safeCellText(name),safeCellText(phone),safeCellText(address),safeCellText(area),safeCellText(note),quantity,CONFIG.UNIT_PRICE,subtotal,shippingFee,ORDER_STATUSES[0],now]);
+    sheet.appendRow([now,orderId,safeCellText(name),safeCellText(phone),safeCellText(address),safeCellText(area),safeCellText(note),quantity,unitPrice,subtotal,shippingFee,ORDER_STATUSES[0],now]);
     try {
       createPaymentRecordForOrder_(orderId, subtotal, shippingFee);
       return json({ok:true,orderId,shippingFee,total,paymentReady:true});
